@@ -1,5 +1,7 @@
 {
   "pin": [
+    "CVE-2026-149801",
+    "CVE-2026-137307",
     "CVE-2026-125753",
     "CVE-2026-123618",
     "CVE-2026-118569",
@@ -30,12 +32,28 @@
     "RVCA"
   ],
   "describe": {
+    "CVE-2026-149801": "TUXEDO Control Center's root daemon runs unprivileged environment variables through a shell",
+    "CVE-2026-137307": "wpa_supplicant EAP-FAST on wolfSSL accepts a rogue authenticator with an all-zero master secret",
     "Vortex": "Research prototype, accepted at NSS 2026.",
     "SSReFuse": "Static analysis plus an agentic pass for SSRF detection.",
     "Hybrid-Vulnerability-Analyzer": "Static analysis and a local LLM in one vulnerability pipeline.",
     "Enc2Health": "Encrypted query processing for cloud-native health data."
   },
   "fallback": [
+    {
+      "name": "CVE-2026-149801",
+      "description": "TUXEDO Control Center's root daemon runs unprivileged environment variables through a shell",
+      "html_url": "https://github.com/yuwkaaa/CVE-2026-149801",
+      "language": "Shell",
+      "stargazers_count": 0
+    },
+    {
+      "name": "CVE-2026-137307",
+      "description": "wpa_supplicant EAP-FAST on wolfSSL accepts a rogue authenticator with an all-zero master secret",
+      "html_url": "https://github.com/yuwkaaa/CVE-2026-137307",
+      "language": "C",
+      "stargazers_count": 0
+    },
     {
       "name": "CVE-2026-125753",
       "description": "Unauthenticated path traversal out of the blob container in ABP Framework",
