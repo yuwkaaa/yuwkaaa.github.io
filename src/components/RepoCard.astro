@@ -8,11 +8,22 @@ interface Props {
 const { repo } = Astro.props;
 ---
 
-<a class="card" href={repo.html_url}>
+<a class="card repo-card" href={repo.html_url}>
+	<span class="card-glow" aria-hidden="true"></span>
+	<div class="card-head">
+		<span class="card-code">REPO // SRC</span>
+		<span class="card-kind">PROJECT</span>
+	</div>
 	<h3>{repo.name}</h3>
 	<p>{repo.description ?? 'No description yet.'}</p>
-	<div class="foot">
-		{repo.language && <span class="chip">{repo.language}</span>}
-		{repo.stargazers_count > 0 && <span class="chip">★ {repo.stargazers_count}</span>}
+	<div class="card-bottom">
+		<div class="foot">
+			{repo.language && <span class="chip">{repo.language}</span>}
+			{repo.stargazers_count > 0 && <span class="chip">&#9733; {repo.stargazers_count}</span>}
+		</div>
+		<div class="card-line">
+			<span class="card-date">GITHUB</span>
+			<span class="card-open">OPEN <b>&#8599;</b></span>
+		</div>
 	</div>
 </a>

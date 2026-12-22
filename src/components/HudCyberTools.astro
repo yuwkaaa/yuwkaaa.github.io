@@ -1,0 +1,230 @@
+---
+// EndfieldHUD "CYBER TOOLS" Security Researcher Swiss-Army Workbench.
+// Real-time Base64 / URL / Hex / WebCrypto SHA-256 / Auto JWT Decoder with 1-click copy.
+---
+
+<div class="hud-cyber" data-hud-cyber>
+	<div class="panel-head">
+		<span class="panel-crumb">HUD / SEC WORKBENCH</span>
+		<div class="panel-title-row">
+			<strong class="panel-title">CYBER TOOLS</strong>
+			<span class="music-badge" data-cyber-mode>ENCODE // LIVE</span>
+		</div>
+		<i class="panel-rule" aria-hidden="true"></i>
+	</div>
+
+	<div class="cyber-top-bar">
+		<div class="cyber-modes">
+			<button type="button" class="is-on" data-cyber-dir="enc">ENCODE</button>
+			<button type="button" data-cyber-dir="dec">DECODE</button>
+			<button type="button" data-cyber-sample="jwt">JWT SAMPLE</button>
+		</div>
+		<button type="button" class="cyber-clear" data-cyber-clear>CLEAR</button>
+	</div>
+
+	<textarea
+		class="cyber-input"
+		data-cyber-input
+		rows="2"
+		spellcheck="false"
+		placeholder="Paste payload, Base64, Hex, URL, or JWT token..."
+	>yuwkaa://CVE-2026-149801?uid=0</textarea>
+
+	<ul class="dial-list cyber-outputs" data-cyber-list>
+		<li style="--row-i:0;">
+			<div class="dial-row cyber-row">
+				<div class="dial-row-top">
+					<span class="dial-code" data-out-label="b64">BASE64</span>
+					<button type="button" class="note-act-btn" data-cyber-copy="b64">COPY</button>
+				</div>
+				<code class="cyber-val" data-out-val="b64"></code>
+			</div>
+		</li>
+		<li style="--row-i:1;">
+			<div class="dial-row cyber-row">
+				<div class="dial-row-top">
+					<span class="dial-code" data-out-label="url">URL / URI</span>
+					<button type="button" class="note-act-btn" data-cyber-copy="url">COPY</button>
+				</div>
+				<code class="cyber-val" data-out-val="url"></code>
+			</div>
+		</li>
+		<li style="--row-i:2;">
+			<div class="dial-row cyber-row">
+				<div class="dial-row-top">
+					<span class="dial-code" data-out-label="hex">HEX BYTES</span>
+					<button type="button" class="note-act-btn" data-cyber-copy="hex">COPY</button>
+				</div>
+				<code class="cyber-val" data-out-val="hex"></code>
+			</div>
+		</li>
+		<li style="--row-i:3;">
+			<div class="dial-row cyber-row">
+				<div class="dial-row-top">
+					<span class="dial-code" data-out-label="sha">SHA-256</span>
+					<button type="button" class="note-act-btn" data-cyber-copy="sha">COPY</button>
+				</div>
+				<code class="cyber-val" data-out-val="sha"></code>
+			</div>
+		</li>
+		<li style="--row-i:4;" data-jwt-item hidden>
+			<div class="dial-row cyber-row">
+				<div class="dial-row-top">
+					<span class="dial-code">JWT PAYLOAD</span>
+					<button type="button" class="note-act-btn" data-cyber-copy="jwt">COPY</button>
+				</div>
+				<code class="cyber-val" data-out-val="jwt"></code>
+			</div>
+		</li>
+	</ul>
+</div>
+
+<script>
+	import { hudAudio } from '../lib/hudAudio';
+
+	const SAMPLE_JWT =
+		'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ5dXdrYWEiLCJyb2xlIjoicmVzZWFyY2hlciIsImN2ZXMiOjksImxhYiI6IkluU2VjTGFiLVcxIn0.endfield_sig';
+
+	const root = document.querySelector<HTMLElement>('[data-hud-cyber]');
+	if (root) {
+		const input = root.querySelector<HTMLTextAreaElement>('[data-cyber-input]')!;
+		const modeBadge = root.querySelector<HTMLElement>('[data-cyber-mode]')!;
+		const dirBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-cyber-dir]')];
+		const jwtItem = root.querySelector<HTMLElement>('[data-jwt-item]')!;
+		const vals: Record<string, HTMLElement> = {};
+		root.querySelectorAll<HTMLElement>('[data-out-val]').forEach((el) => {
+			vals[el.dataset.outVal!] = el;
+		});
+
+		let mode: 'enc' | 'dec' = 'enc';
+		const encUtf8 = new TextEncoder();
+		const decUtf8 = new TextDecoder();
+
+		const toB64 = (s: string) => {
+			const bytes = encUtf8.encode(s);
+			let bin = '';
+			bytes.forEach((b) => (bin += String.fromCharCode(b)));
+			return btoa(bin);
+		};
+		const fromB64 = (s: string) => {
+			try {
+				const clean = s.trim().replace(/-/g, '+').replace(/_/g, '/');
+				const bin = atob(clean);
+				const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+				return decUtf8.decode(bytes);
+			} catch {
+				return '[invalid base64]';
+			}
+		};
+		const toHex = (s: string) =>
+			Array.from(encUtf8.encode(s))
+				.map((b) => b.toString(16).padStart(2, '0'))
+				.join(' ');
+		const fromHex = (s: string) => {
+			try {
+				const clean = s.replace(/[^0-9a-fA-F]/g, '');
+				if (!clean || clean.length % 2 !== 0) return '[invalid hex]';
+				const bytes = new Uint8Array(clean.length / 2);
+				for (let i = 0; i < clean.length; i += 2) {
+					bytes[i / 2] = parseInt(clean.slice(i, i + 2), 16);
+				}
+				return decUtf8.decode(bytes);
+			} catch {
+				return '[invalid hex]';
+			}
+		};
+
+		const compute = async () => {
+			const raw = input.value;
+			if (!raw) {
+				vals.b64.textContent = '—';
+				vals.url.textContent = '—';
+				vals.hex.textContent = '—';
+				vals.sha.textContent = '—';
+				jwtItem.hidden = true;
+				return;
+			}
+
+			if (mode === 'enc') {
+				vals.b64.textContent = toB64(raw);
+				vals.url.textContent = encodeURIComponent(raw);
+				vals.hex.textContent = toHex(raw);
+			} else {
+				vals.b64.textContent = fromB64(raw);
+				try {
+					vals.url.textContent = decodeURIComponent(raw);
+				} catch {
+					vals.url.textContent = '[invalid uri]';
+				}
+				vals.hex.textContent = fromHex(raw);
+			}
+
+			// Auto-detect JWT token (3 dot-separated base64url segments)
+			const parts = raw.trim().split('.');
+			if (parts.length === 3 && parts[0].length > 6 && parts[1].length > 6) {
+				const hdr = fromB64(parts[0]);
+				const pay = fromB64(parts[1]);
+				vals.jwt.textContent = `${hdr} | ${pay}`;
+				jwtItem.hidden = false;
+			} else {
+				jwtItem.hidden = true;
+			}
+
+			// Real Web Crypto SHA-256 digest
+			try {
+				if (crypto?.subtle) {
+					const digest = await crypto.subtle.digest('SHA-256', encUtf8.encode(raw));
+					vals.sha.textContent = Array.from(new Uint8Array(digest))
+						.map((b) => b.toString(16).padStart(2, '0'))
+						.join('');
+				} else {
+					vals.sha.textContent = '[requires secure context]';
+				}
+			} catch {
+				vals.sha.textContent = '[unavailable]';
+			}
+		};
+
+		input.addEventListener('input', () => {
+			void compute();
+		});
+
+		dirBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				hudAudio.playTick(btn.dataset.cyberDir === 'enc');
+				mode = btn.dataset.cyberDir === 'dec' ? 'dec' : 'enc';
+				dirBtns.forEach((b) => b.classList.toggle('is-on', b === btn));
+				modeBadge.textContent = mode === 'enc' ? 'ENCODE // LIVE' : 'DECODE // LIVE';
+				void compute();
+			});
+		});
+
+		root.querySelector('[data-cyber-sample="jwt"]')?.addEventListener('click', () => {
+			hudAudio.playClick();
+			input.value = SAMPLE_JWT;
+			void compute();
+		});
+
+		root.querySelector('[data-cyber-clear]')?.addEventListener('click', () => {
+			hudAudio.playTick(false);
+			input.value = '';
+			void compute();
+		});
+
+		root.querySelectorAll<HTMLButtonElement>('[data-cyber-copy]').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const key = btn.dataset.cyberCopy!;
+				const txt = vals[key]?.textContent ?? '';
+				if (!txt || txt === '—') return;
+				hudAudio.playTick(true);
+				navigator.clipboard?.writeText(txt).catch(() => {});
+				btn.textContent = 'OK';
+				window.setTimeout(() => {
+					btn.textContent = 'COPY';
+				}, 900);
+			});
+		});
+
+		void compute();
+	}
+</script>

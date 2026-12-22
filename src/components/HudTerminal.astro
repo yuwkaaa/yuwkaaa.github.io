@@ -1,0 +1,202 @@
+---
+// EndfieldHUD Interactive Operator Command Console ("SYS.SH").
+// Supports live commands: help, whoami, neofetch, ls cves, theme <default|cobalt|crimson|mono>,
+// open <map|research|projects|topology|music|minigame|cyber>, clear, plus clickable quick-command chips.
+---
+
+<div class="hud-term" data-hud-term>
+	<div class="panel-head">
+		<span class="panel-crumb">HUD / COMMAND SHELL</span>
+		<div class="panel-title-row">
+			<strong class="panel-title">TERMINAL</strong>
+			<span class="music-badge">SYS.SH // LIVE</span>
+		</div>
+		<i class="panel-rule" aria-hidden="true"></i>
+	</div>
+
+	<div class="term-chips" aria-label="Quick commands">
+		<button type="button" data-term-cmd="neofetch">neofetch</button>
+		<button type="button" data-term-cmd="whoami">whoami</button>
+		<button type="button" data-term-cmd="ls cves">ls cves</button>
+		<button type="button" data-term-cmd="theme sakura">theme sakura</button>
+		<button type="button" data-term-cmd="theme cobalt">theme cobalt</button>
+		<button type="button" data-term-cmd="help">help</button>
+	</div>
+
+	<div class="term-log" data-term-log role="log" aria-live="polite">
+		<div class="term-line is-sys">[YUWKAA // HUD] Security interface initialized.</div>
+		<div class="term-line is-dim">Type 'help' or click a command chip above.</div>
+	</div>
+
+	<form class="term-form" data-term-form>
+		<span class="term-prompt">yuwkaa@hud:~$</span>
+		<input
+			type="text"
+			class="term-input"
+			data-term-input
+			placeholder="enter command..."
+			autocomplete="off"
+			spellcheck="false"
+		/>
+		<button type="submit" class="term-run">RUN</button>
+	</form>
+</div>
+
+<script>
+	import { hudAudio } from '../lib/hudAudio';
+
+	const root = document.querySelector<HTMLElement>('[data-hud-term]');
+	if (root) {
+		const logEl = root.querySelector<HTMLElement>('[data-term-log]')!;
+		const form = root.querySelector<HTMLFormElement>('[data-term-form]')!;
+		const input = root.querySelector<HTMLInputElement>('[data-term-input]')!;
+
+		const history: string[] = [];
+		let histPos = -1;
+
+		const append = (text: string, cls = '') => {
+			const div = document.createElement('div');
+			div.className = `term-line${cls ? ` ${cls}` : ''}`;
+			div.textContent = text;
+			logEl.appendChild(div);
+			logEl.scrollTop = logEl.scrollHeight;
+		};
+
+		const getPosts = (): Array<{ id: string; cve: string; severity: string; vendor: string }> => {
+			try {
+				const raw = document.getElementById('hud-posts-data')?.textContent;
+				return raw ? JSON.parse(raw) : [];
+			} catch {
+				return [];
+			}
+		};
+
+		const runCmd = (raw: string) => {
+			const line = raw.trim();
+			if (!line) return;
+			history.unshift(line);
+			histPos = -1;
+			append(`$ ${line}`, 'is-cmd');
+
+			const parts = line.split(/\s+/);
+			const cmd = parts[0].toLowerCase();
+			const arg = parts.slice(1).join(' ').toLowerCase();
+
+			if (cmd === 'clear' || cmd === 'cls') {
+				logEl.innerHTML = '';
+				return;
+			}
+			if (cmd === 'help') {
+				append('COMMANDS:', 'is-acc');
+				append('  whoami           operator identity & affiliation');
+				append('  neofetch         HUD system & telemetry snapshot');
+				append('  ls cves          list all published CVEs');
+				append('  theme <name>     default | cobalt | crimson | mono | sakura');
+				append('  open <module>    map | topology | music | cyber | minigame');
+				append('  clear            wipe terminal output');
+				return;
+			}
+			if (cmd === 'whoami') {
+				append('Nguyen Le Thanh Nam (@yuwkaa)', 'is-acc');
+				append('Focus  : Web security, red teaming, CVE research & bug bounty');
+				append('Lab    : InSecLab-W1 (UIT) · Ho Chi Minh City');
+				append('Paper  : Vortex — accepted at NSS / SocialSec 2026');
+				append('Awards : Red team 1st (Dong Nai) · Red team 2nd (HCMC)');
+				return;
+			}
+			if (cmd === 'neofetch') {
+				const pal = document.documentElement.dataset.palette || 'default';
+				const posts = getPosts();
+				append('  ╔══╗  yuwkaa@endfield-hud', 'is-acc');
+				append('  ╚╗╔╝  ─────────────────────────', 'is-acc');
+				append(`   ║║   CVEs    : ${posts.length} published disclosures`);
+				append('   ╚╝   Paper   : Vortex — NSS / SocialSec 2026');
+				append('        Awards  : 1st Dong Nai · 2nd HCMC Red Team');
+				append(`        Palette : ${pal.toUpperCase()} // ${document.documentElement.dataset.theme === 'light' ? 'LAB' : 'OPS'}`);
+				return;
+			}
+			if (cmd === 'ls' && (arg === '' || arg === 'cves' || arg === 'research')) {
+				const posts = getPosts();
+				posts.forEach((p, idx) => {
+					append(`  ${String(idx + 1).padStart(2, '0')}  ${p.cve.padEnd(16)} ${(p.severity || 'CVE').padEnd(10)} ${p.vendor}`);
+				});
+				return;
+			}
+			if (cmd === 'theme' || cmd === 'palette') {
+				const map: Record<string, string> = {
+					default: 'default',
+					yellow: 'default',
+					cobalt: 'cobalt',
+					blue: 'cobalt',
+					sea: 'cobalt',
+					crimson: 'crimson',
+					red: 'crimson',
+					mono: 'mono',
+					bw: 'mono',
+					white: 'mono',
+					sakura: 'sakura',
+					pink: 'sakura',
+					rose: 'sakura',
+				};
+				const target = map[arg];
+				if (!target) {
+					append('Usage: theme <default | cobalt | crimson | mono | sakura>', 'is-err');
+					return;
+				}
+				window.dispatchEvent(new CustomEvent('hud-set-palette', { detail: target }));
+				append(`Palette switched -> ${target.toUpperCase()}`, 'is-acc');
+				return;
+			}
+			if (cmd === 'open') {
+				const viewMap: Record<string, string> = {
+					map: 'map',
+					research: 'research',
+					archive: 'research',
+					projects: 'projects',
+					topology: 'cve-graph',
+					graph: 'cve-graph',
+					music: 'music',
+					minigame: 'minigame',
+					cyber: 'cyber',
+					about: 'operator',
+				};
+				const v = viewMap[arg];
+				if (!v) {
+					append(`Unknown module '${arg}'. Try: map, topology, music, cyber, minigame`, 'is-err');
+					return;
+				}
+				const btn = document.querySelector<HTMLElement>(`[data-hud-view="${v}"]`);
+				btn?.click();
+				append(`Launching module -> ${v.toUpperCase()}`, 'is-acc');
+				return;
+			}
+			append(`sh: command not found: ${cmd} (type 'help')`, 'is-err');
+		};
+
+		form.addEventListener('submit', (e) => {
+			e.preventDefault();
+			hudAudio.playClick();
+			runCmd(input.value);
+			input.value = '';
+		});
+
+		input.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowUp' && history.length) {
+				e.preventDefault();
+				histPos = Math.min(history.length - 1, histPos + 1);
+				input.value = history[histPos];
+			} else if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				histPos = Math.max(-1, histPos - 1);
+				input.value = histPos >= 0 ? history[histPos] : '';
+			}
+		});
+
+		root.querySelectorAll<HTMLButtonElement>('[data-term-cmd]').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				hudAudio.playTick(true);
+				runCmd(btn.dataset.termCmd || '');
+			});
+		});
+	}
+</script>

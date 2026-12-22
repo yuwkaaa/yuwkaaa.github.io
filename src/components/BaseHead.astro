@@ -16,17 +16,35 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 <meta charset="utf-8" />
 <script is:inline>
 	try {
-		// ?theme=dark opens the page at night without touching the stored
-		// choice, which is what a shared link wants.
+		// Dark "OPS" is the default. ?theme=light|dark previews a mode without
+		// touching the stored choice; otherwise the stored mode is restored.
 		var asked = new URLSearchParams(location.search).get('theme');
-		if (asked === 'dark' || asked === 'light') {
-			document.documentElement.dataset.theme = asked;
-		} else if (localStorage.getItem('theme') === 'dark') {
-			document.documentElement.dataset.theme = 'dark';
+		var mode =
+			asked === 'dark' || asked === 'light'
+				? asked
+				: localStorage.getItem('theme');
+		if (mode === 'dark' || mode === 'light') {
+			document.documentElement.dataset.theme = mode;
+		}
+		var askedPal = new URLSearchParams(location.search).get('palette');
+		var pal =
+			askedPal === 'default' || askedPal === 'cobalt' || askedPal === 'crimson' || askedPal === 'mono' || askedPal === 'sakura'
+				? askedPal
+				: localStorage.getItem('hud-palette');
+		if (pal === 'cobalt' || pal === 'crimson' || pal === 'mono' || pal === 'sakura') {
+			document.documentElement.dataset.palette = pal;
+		} else {
+			document.documentElement.dataset.palette = 'default';
+		}
+		var metaTheme = document.querySelector('meta[name="theme-color"]');
+		if (metaTheme) {
+			metaTheme.setAttribute('content', mode === 'light' ? '#e7e8e1' : '#121313');
 		}
 	} catch (e) {}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="theme-color" content="#121313" />
+<meta name="color-scheme" content="dark light" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="sitemap" href="/sitemap-index.xml" />
 <link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href={new URL('rss.xml', Astro.site)} />

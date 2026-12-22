@@ -10,16 +10,24 @@ const { projects } = splitRepos(await getRepos());
 	title="Projects — yuwkaaa"
 	description="Tools and frameworks, pulled straight from GitHub at build time."
 >
-	<section class="band">
+	<section class="page-head">
 		<div class="wrap">
-			<p class="label">built</p>
-			<h2>Projects</h2>
-			<p style="max-width:58ch;color:var(--muted);margin:-0.8rem 0 1.6rem">
+			<p class="eyebrow"><span class="slash">//</span> BUILT SYSTEMS <b>YW-PJ</b></p>
+			<div class="page-title-row">
+				<h1>Projects</h1>
+				<span class="count-plate"><b>{String(projects.length).padStart(2, '0')}</b> repos</span>
+			</div>
+			<p class="page-lede">
 				Security tooling, read from the GitHub API when the site is built, so the
 				descriptions and languages never drift from the repositories themselves.
 			</p>
+		</div>
+	</section>
+
+	<section class="band band-tight">
+		<div class="wrap">
 			{projects.length === 0 ? (
-				<p style="color:var(--muted)">Nothing here yet.</p>
+				<p class="empty-note">Nothing here yet.</p>
 			) : (
 				<ul class="grid">
 					{projects.map((repo) => <li><RepoCard repo={repo} /></li>)}

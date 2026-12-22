@@ -1,0 +1,911 @@
+---
+// Closure's Minigame ("VOXEL PET // MERGE") inside the HUD circle.
+// Authentic hand-crafted 3D Pixel-Voxel Art Pets (8 tiers: Chick -> Frog -> Bunny -> Shiba
+// -> Cyber Cat -> Kitsune -> Panda -> Crowned Endfield Bear Boss).
+// Every pixel cell is extruded as a beveled 3D voxel block (top light, front face, shaded
+// right/bottom depth, crisp pixel outline, nearest-neighbor scaling) — zero AI-slop gradients.
+import HudIcon from './HudIcon.astro';
+---
+
+<div class="hud-mini" data-hud-minigame>
+	<div class="panel-head">
+		<span class="panel-crumb">HUD / MINIGAME</span>
+		<div class="panel-title-row">
+			<strong class="panel-title">MINIGAME</strong>
+			<span class="mini-tag">3D PIXEL // MERGE</span>
+		</div>
+		<i class="panel-rule" aria-hidden="true"></i>
+	</div>
+
+	<div class="mini-board">
+		<div class="mini-arena">
+			<canvas class="mini-canvas" data-mini-canvas width="212" height="256"></canvas>
+			<div class="mini-overlay" data-mini-over hidden>
+				<strong>STACK OVERFLOW</strong>
+				<span data-mini-final>SCORE 0</span>
+				<button type="button" class="mini-restart" data-mini-restart>PLAY AGAIN</button>
+			</div>
+		</div>
+
+		<aside class="mini-side">
+			<div class="mini-score-box">
+				<div class="mini-score-top">
+					<span>SCORE</span>
+					<small>BEST <b data-mini-best>0</b></small>
+				</div>
+				<strong class="mini-score-val" data-mini-score>0</strong>
+			</div>
+
+			<div class="mini-next-box">
+				<span>NEXT</span>
+				<canvas data-mini-next width="46" height="46"></canvas>
+			</div>
+
+			<div class="mini-sp-box">
+				<div class="mini-sp-head">
+					<span>SP</span>
+					<b data-mini-sp-txt>01/03</b>
+				</div>
+				<div class="mini-sp-bars" data-mini-sp-bars>
+					<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+				</div>
+			</div>
+
+			<div class="mini-skills">
+				<button type="button" class="mini-skill" data-mini-skill="eliminate">
+					<span>Eliminate</span><b>1</b>
+				</button>
+				<button type="button" class="mini-skill" data-mini-skill="wind">
+					<span>Wind</span><b>2</b>
+				</button>
+				<button type="button" class="mini-skill" data-mini-skill="shake">
+					<span>Shake</span><b>1</b>
+				</button>
+				<button type="button" class="mini-skill" data-mini-skill="swap">
+					<span>Swap</span><b>0</b>
+				</button>
+			</div>
+
+			<div class="mini-foot-btns">
+				<button type="button" class="mini-pause-btn" data-mini-pause>
+					<span data-mini-pause-lbl>PAUSE</span>
+				</button>
+				<button type="button" class="mini-reset-btn" data-mini-reset aria-label="Restart game" title="Restart">
+					<HudIcon name="reset" size={14} />
+				</button>
+			</div>
+		</aside>
+	</div>
+</div>
+
+<script>
+	import { hudAudio } from '../lib/hudAudio';
+
+	type VoxelTier = {
+		r: number;
+		pts: number;
+		spark: string;
+		palette: Record<string, string>;
+		grid: string[]; // 12x12 pixel art grid ('.' = empty)
+	};
+
+	// Hand-crafted 12x12 pixel-art sprites rendered as chunky 3D extruded voxel blocks!
+	const TIERS: VoxelTier[] = [
+		// 0: Pixel Chick
+		{
+			r: 12,
+			pts: 4,
+			spark: '#ffe14d',
+			palette: {
+				Y: '#ffe14d',
+				H: '#fff3a1',
+				O: '#ff8a1f',
+				E: '#15171b',
+				W: '#ffffff',
+				B: '#ff7b89',
+			},
+			grid: [
+				'.....YY.....',
+				'....YYYY....',
+				'...YHHHHY...',
+				'..YYYYYYYY..',
+				'..YYEYYEYY..',
+				'..YYWYYWYY..',
+				'..YBBOOBBY..',
+				'..YYYOOYYY..',
+				'..YYYYYYYY..',
+				'...YYYYYY...',
+				'....O..O....',
+				'............',
+			],
+		},
+		// 1: Pixel Frog
+		{
+			r: 15,
+			pts: 10,
+			spark: '#6fe36b',
+			palette: {
+				G: '#5fd45b',
+				L: '#9ff58c',
+				C: '#e8f8cf',
+				E: '#14171a',
+				W: '#ffffff',
+				P: '#ff7b9c',
+			},
+			grid: [
+				'..GG....GG..',
+				'.GWEG..GWEG.',
+				'.GEEG..GEEG.',
+				'.GLLLLLLLLG.',
+				'GGGGGGGGGGGG',
+				'GPGGGGGGGGPG',
+				'GGGGEEEEGGGG',
+				'GGCCCCCCCCGG',
+				'.GCCCCCCCCG.',
+				'..GGGGGGGG..',
+				'..GG....GG..',
+				'............',
+			],
+		},
+		// 2: Pixel Bunny
+		{
+			r: 19,
+			pts: 22,
+			spark: '#ffb4cc',
+			palette: {
+				W: '#f4f6f8',
+				H: '#ffffff',
+				P: '#ff94b8',
+				E: '#1a1c22',
+				R: '#ff6488',
+			},
+			grid: [
+				'..WW....WW..',
+				'..WP....PW..',
+				'..WP....PW..',
+				'..WWWWWWWW..',
+				'.WHHHHHHHHW.',
+				'.WWWEWWWEWW.',
+				'.WWWEWWWEWW.',
+				'.WWRWPPWRWW.',
+				'.WWWWWWWWWW.',
+				'..WWWWWWWW..',
+				'...WW..WW...',
+				'............',
+			],
+		},
+		// 3: Pixel Shiba Inu
+		{
+			r: 23,
+			pts: 38,
+			spark: '#f7a948',
+			palette: {
+				O: '#e89538',
+				H: '#ffbe6b',
+				C: '#fff5e1',
+				E: '#18191e',
+				N: '#2b1e1b',
+				P: '#ff8a8a',
+			},
+			grid: [
+				'.OO......OO.',
+				'.OPO....OPO.',
+				'.OOOOOOOOOO.',
+				'.OHHHHHHHHO.',
+				'OOCOOOOOOCOO',
+				'OOEOOOOOOEOO',
+				'OCCCCCCCCCCO',
+				'OCCCENNECCCO',
+				'.OCCCCCCCCO.',
+				'..OCCCCCCOO.',
+				'...OO..OO...',
+				'............',
+			],
+		},
+		// 4: Endfield Cyber Cat
+		{
+			r: 27,
+			pts: 62,
+			spark: '#fffa00',
+			palette: {
+				D: '#2d323a',
+				L: '#4a525e',
+				Y: '#fffa00',
+				W: '#eef2f6',
+				E: '#101216',
+				C: '#38bdf8',
+			},
+			grid: [
+				'.DD......DD.',
+				'.DYD....DYD.',
+				'.DDDDDDDDDD.',
+				'.DLLLLLLLLD.',
+				'DDDDYYYYDDDD',
+				'DDYEDDDDEYDD',
+				'DDYYDDDDYYDD',
+				'DDDWWDWWDDDD',
+				'.DDWWWWWWDD.',
+				'..DDCCCCDD..',
+				'...DD..DD...',
+				'............',
+			],
+		},
+		// 5: Pixel Kitsune Fox
+		{
+			r: 32,
+			pts: 98,
+			spark: '#ff6b4a',
+			palette: {
+				R: '#e8523a',
+				H: '#ff8266',
+				W: '#f8fafc',
+				G: '#fffa00',
+				E: '#15181e',
+				N: '#221818',
+			},
+			grid: [
+				'RR........RR',
+				'RWR......RWR',
+				'RWRRGGGGWRWR',
+				'.RRRRRRRRRR.',
+				'.RHHHHHHHHr.'.replace('r', 'R'),
+				'RRERGGGGRErR'.replace('r', 'R'),
+				'RREWRRRRWErR'.replace('r', 'R'),
+				'RWWWWNNWWWWR',
+				'.RWWWWWWWWR.',
+				'..RWWWWWWR..',
+				'...RR..RR...',
+				'............',
+			],
+		},
+		// 6: Pixel Panda
+		{
+			r: 37,
+			pts: 150,
+			spark: '#a5f3fc',
+			palette: {
+				K: '#20242a',
+				W: '#f5f7f9',
+				H: '#ffffff',
+				E: '#38bdf8',
+				P: '#ff8da1',
+			},
+			grid: [
+				'.KKK....KKK.',
+				'.KKK....KKK.',
+				'..WWWWWWWW..',
+				'.WHHHHHHHHW.',
+				'.WKKWWWWKKW.',
+				'.WKEKWWKEKW.',
+				'.WKKWWWWKKW.',
+				'.WPWWKKWWPW.',
+				'.WWWWWWWWWW.',
+				'..KKKKKKKK..',
+				'..KK....KK..',
+				'............',
+			],
+		},
+		// 7: Crowned Endfield Bear Boss
+		{
+			r: 42,
+			pts: 250,
+			spark: '#fffa00',
+			palette: {
+				G: '#fffa00',
+				O: '#e5a800',
+				K: '#262b33',
+				S: '#56606e',
+				W: '#f2f4f8',
+				C: '#38bdf8',
+				R: '#ff4d4f',
+			},
+			grid: [
+				'...G.GG.G...',
+				'...GOGGOG...',
+				'.KKGGGGGGKK.',
+				'.KSKKKKKKSK.',
+				'KKSSSSSSSSKK',
+				'KKCCCCCCCCKK',
+				'KKKCKKKKCKKK',
+				'KKWWWRRWWWKK',
+				'.KWWWWWWWWK.',
+				'..KKGGGGKK..',
+				'..KK....KK..',
+				'............',
+			],
+		},
+	];
+
+	const shadeHex = (hex: string, factor: number): string => {
+		const n = parseInt(hex.slice(1), 16);
+		const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * factor)));
+		const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * factor)));
+		const b = Math.max(0, Math.min(255, Math.round((n & 255) * factor)));
+		return `rgb(${r},${g},${b})`;
+	};
+
+	// Pre-bake crisp 3D extruded pixel-voxel sprite onto an offscreen canvas (nearest-neighbor sharp!)
+	const SPRITE_SZ = 144;
+	const bakeVoxelSprite = (t: VoxelTier): HTMLCanvasElement => {
+		const c = document.createElement('canvas');
+		c.width = SPRITE_SZ;
+		c.height = SPRITE_SZ;
+		const g = c.getContext('2d')!;
+		g.imageSmoothingEnabled = false;
+
+		const rows = t.grid.length;
+		const cols = t.grid[0].length;
+		const cell = 9; // Crisp integer pixel cell
+		const depth = 4; // 3D voxel Z-extrusion offset (right & down)
+		const ox = Math.floor((SPRITE_SZ - cols * cell - depth) * 0.5);
+		const oy = Math.floor((SPRITE_SZ - rows * cell - depth) * 0.5);
+
+		// Pass 1: Crisp dark 3D silhouette border (back extrusion + pixel outline)
+		g.fillStyle = '#0c0e11';
+		for (let r = 0; r < rows; r++) {
+			for (let col = 0; col < cols; col++) {
+				const ch = t.grid[r][col];
+				if (ch === '.' || !t.palette[ch]) continue;
+				const x = ox + col * cell;
+				const y = oy + r * cell;
+				g.fillRect(x - 1, y - 1, cell + depth + 2, cell + depth + 2);
+			}
+		}
+
+		// Pass 2: 3D shaded voxel side + bottom extrusion blocks (drawn back-to-front)
+		for (let r = 0; r < rows; r++) {
+			for (let col = 0; col < cols; col++) {
+				const ch = t.grid[r][col];
+				const colHex = t.palette[ch];
+				if (!colHex) continue;
+				const x = ox + col * cell;
+				const y = oy + r * cell;
+
+				// Right 3D shaded side bevel
+				g.fillStyle = shadeHex(colHex, 0.56);
+				g.fillRect(x + cell, y + 1, depth, cell + depth - 1);
+
+				// Bottom 3D shaded underside bevel
+				g.fillStyle = shadeHex(colHex, 0.42);
+				g.fillRect(x + 1, y + cell, cell + depth - 1, depth);
+			}
+		}
+
+		// Pass 3: Front lit voxel face + crisp top-left 1-pixel highlight edge
+		for (let r = 0; r < rows; r++) {
+			for (let col = 0; col < cols; col++) {
+				const ch = t.grid[r][col];
+				const colHex = t.palette[ch];
+				if (!colHex) continue;
+				const x = ox + col * cell;
+				const y = oy + r * cell;
+
+				// Main front pixel face
+				g.fillStyle = colHex;
+				g.fillRect(x, y, cell, cell);
+
+				// Crisp voxel top-edge light catch (gives unmistakable chunky 3D pixel block depth)
+				const aboveEmpty = r === 0 || t.grid[r - 1][col] === '.';
+				if (aboveEmpty) {
+					g.fillStyle = shadeHex(colHex, 1.24);
+					g.fillRect(x, y, cell, 2);
+				}
+				const leftEmpty = col === 0 || t.grid[r][col - 1] === '.';
+				if (leftEmpty) {
+					g.fillStyle = shadeHex(colHex, 1.15);
+					g.fillRect(x, y, 2, cell);
+				}
+
+				// Subtle internal pixel micro-grid shade
+				g.fillStyle = 'rgba(0, 0, 0, 0.08)';
+				g.fillRect(x + cell - 1, y, 1, cell);
+				g.fillRect(x, y + cell - 1, cell, 1);
+			}
+		}
+
+		return c;
+	};
+
+	const SPRITES: HTMLCanvasElement[] = TIERS.map(bakeVoxelSprite);
+
+	const drawVoxelPet = (
+		ctx: CanvasRenderingContext2D,
+		x: number,
+		y: number,
+		tierIdx: number,
+		angle = 0,
+		scale = 1,
+	) => {
+		const t = TIERS[tierIdx] ?? TIERS[0];
+		const sprite = SPRITES[tierIdx] ?? SPRITES[0];
+		const drawSize = t.r * 2.52 * scale;
+		ctx.save();
+		ctx.imageSmoothingEnabled = false;
+		ctx.translate(x, y);
+		ctx.rotate(angle);
+		ctx.drawImage(sprite, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+		ctx.restore();
+	};
+
+	const root = document.querySelector<HTMLElement>('[data-hud-minigame]');
+	const canvas = root?.querySelector<HTMLCanvasElement>('[data-mini-canvas]');
+	const nextCanvas = root?.querySelector<HTMLCanvasElement>('[data-mini-next]');
+
+	if (root && canvas && nextCanvas) {
+		const ctx = canvas.getContext('2d')!;
+		const nctx = nextCanvas.getContext('2d')!;
+		const W = 212;
+		const H = 256;
+		const DANGER_Y = 44;
+
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		canvas.width = Math.round(W * dpr);
+		canvas.height = Math.round(H * dpr);
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.imageSmoothingEnabled = false;
+
+		nextCanvas.width = Math.round(46 * dpr);
+		nextCanvas.height = Math.round(46 * dpr);
+		nctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		nctx.imageSmoothingEnabled = false;
+
+		type Body = {
+			id: number;
+			x: number;
+			y: number;
+			vx: number;
+			vy: number;
+			r: number;
+			tier: number;
+			angle: number;
+			av: number;
+			age: number;
+			born: number;
+		};
+		type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string; txt?: string };
+
+		let bodies: Body[] = [];
+		let sparks: Spark[] = [];
+		let nextId = 1;
+		let score = 0;
+		let best = 0;
+		try {
+			best = Number(localStorage.getItem('hud-mini-best') || '0') || 0;
+		} catch {
+			best = 0;
+		}
+		let sp = 1;
+		let spPips = 3;
+		let curTier = 0;
+		let nextTier = 1;
+		let aimX = W / 2;
+		let dropCooldown = 0;
+		let paused = false;
+		let gameOver = false;
+		let dangerTimer = 0;
+		let windForce = 0;
+		let windTimer = 0;
+		let active = false;
+		let raf = 0;
+		let lastTime = 0;
+
+		const scoreEl = root.querySelector('[data-mini-score]')!;
+		const bestEl = root.querySelector('[data-mini-best]')!;
+		const spTxt = root.querySelector('[data-mini-sp-txt]')!;
+		const spBars = [...root.querySelectorAll<HTMLElement>('[data-mini-sp-bars] i')];
+		const overEl = root.querySelector<HTMLElement>('[data-mini-over]')!;
+		const finalEl = root.querySelector('[data-mini-final]')!;
+		const pauseLbl = root.querySelector('[data-mini-pause-lbl]')!;
+		const skillBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-mini-skill]')];
+
+		const randDropTier = () => {
+			const r = Math.random();
+			if (r < 0.34) return 0;
+			if (r < 0.64) return 1;
+			if (r < 0.86) return 2;
+			return 3;
+		};
+
+		const renderNext = () => {
+			nctx.clearRect(0, 0, 46, 46);
+			const t = TIERS[nextTier];
+			const sc = Math.min(1, 14.5 / t.r);
+			drawVoxelPet(nctx, 23, 24, nextTier, 0, sc);
+		};
+
+		const syncHud = () => {
+			scoreEl.textContent = String(score);
+			if (score > best) {
+				best = score;
+				try {
+					localStorage.setItem('hud-mini-best', String(best));
+				} catch {
+					// ignore
+				}
+			}
+			bestEl.textContent = String(best);
+			sp = Math.floor(spPips / 3);
+			spTxt.textContent = `0${sp}/03`;
+			spBars.forEach((el, idx) => el.classList.toggle('is-on', idx < spPips));
+			skillBtns.forEach((btn) => {
+				const sk = btn.dataset.miniSkill;
+				const cost = sk === 'wind' ? 2 : sk === 'swap' ? 0 : 1;
+				btn.disabled = gameOver || paused || sp < cost;
+			});
+			pauseLbl.textContent = paused ? 'RESUME' : 'PAUSE';
+			overEl.hidden = !gameOver;
+			if (gameOver) finalEl.textContent = `SCORE ${score}`;
+			renderNext();
+		};
+
+		const spawnSparks = (x: number, y: number, color: string, txt?: string) => {
+			for (let i = 0; i < 12; i++) {
+				const a = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
+				const spd = 48 + Math.random() * 92;
+				sparks.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 1, color });
+			}
+			if (txt) {
+				sparks.push({ x, y: y - 8, vx: 0, vy: -34, life: 1.25, color: '#fffa00', txt });
+			}
+		};
+
+		const resetGame = () => {
+			bodies = [];
+			sparks = [];
+			score = 0;
+			spPips = 3;
+			curTier = randDropTier();
+			nextTier = randDropTier();
+			aimX = W / 2;
+			dropCooldown = 0;
+			paused = false;
+			gameOver = false;
+			dangerTimer = 0;
+			windForce = 0;
+			windTimer = 0;
+			const seed: [number, number, number][] = [
+				[W * 0.28, H - 28, 2],
+				[W * 0.52, H - 30, 3],
+				[W * 0.74, H - 22, 1],
+			];
+			for (const [sx, sy, st] of seed) {
+				bodies.push({
+					id: nextId++,
+					x: sx,
+					y: sy,
+					vx: 0,
+					vy: 0,
+					r: TIERS[st].r,
+					tier: st,
+					angle: (Math.random() - 0.5) * 0.28,
+					av: 0,
+					age: 2,
+					born: 1,
+				});
+			}
+			syncHud();
+		};
+
+		const dropPiece = () => {
+			if (paused || gameOver || dropCooldown > 0) return;
+			const r = TIERS[curTier].r;
+			const x = Math.max(r + 3, Math.min(W - r - 3, aimX));
+			bodies.push({
+				id: nextId++,
+				x,
+				y: 26,
+				vx: (Math.random() - 0.5) * 6,
+				vy: 25,
+				r,
+				tier: curTier,
+				angle: 0,
+				av: (Math.random() - 0.5) * 1.2,
+				age: 0,
+				born: 0.72,
+			});
+			hudAudio.playDrop();
+			curTier = nextTier;
+			nextTier = randDropTier();
+			dropCooldown = 0.34;
+			syncHud();
+		};
+
+		const stepPhysics = (dt: number) => {
+			if (dropCooldown > 0) dropCooldown = Math.max(0, dropCooldown - dt);
+			if (windTimer > 0) {
+				windTimer -= dt;
+				if (windTimer <= 0) windForce = 0;
+			}
+
+			const sub = 4;
+			const sdt = dt / sub;
+			const gravity = 520;
+
+			for (let s = 0; s < sub; s++) {
+				for (const b of bodies) {
+					b.vy += gravity * sdt;
+					b.vx += windForce * sdt;
+					b.vx *= 0.996;
+					b.vy *= 0.998;
+					b.x += b.vx * sdt;
+					b.y += b.vy * sdt;
+					b.angle += b.av * sdt;
+					b.av *= 0.985;
+					b.age += sdt;
+					if (b.born < 1) b.born = Math.min(1, b.born + sdt * 5);
+
+					if (b.x - b.r < 2) {
+						b.x = 2 + b.r;
+						b.vx = Math.abs(b.vx) * 0.32;
+					} else if (b.x + b.r > W - 2) {
+						b.x = W - 2 - b.r;
+						b.vx = -Math.abs(b.vx) * 0.32;
+					}
+					if (b.y + b.r > H - 2) {
+						b.y = H - 2 - b.r;
+						b.vy = -Math.abs(b.vy) * 0.22;
+						b.vx *= 0.9;
+						b.av = b.vx / Math.max(10, b.r);
+					}
+				}
+
+				const mergedIds = new Set<number>();
+				const spawns: Body[] = [];
+
+				for (let i = 0; i < bodies.length; i++) {
+					const a = bodies[i];
+					if (mergedIds.has(a.id)) continue;
+					for (let j = i + 1; j < bodies.length; j++) {
+						const b = bodies[j];
+						if (mergedIds.has(b.id)) continue;
+						const dx = b.x - a.x;
+						const dy = b.y - a.y;
+						const dist = Math.hypot(dx, dy) || 0.001;
+						const minD = a.r + b.r;
+						if (dist < minD) {
+							if (a.tier === b.tier && a.tier < TIERS.length - 1) {
+								mergedIds.add(a.id);
+								mergedIds.add(b.id);
+								const nt = a.tier + 1;
+								const mx = (a.x + b.x) / 2;
+								const my = (a.y + b.y) / 2;
+								spawns.push({
+									id: nextId++,
+									x: Math.max(TIERS[nt].r + 2, Math.min(W - TIERS[nt].r - 2, mx)),
+									y: Math.min(H - TIERS[nt].r - 2, my),
+									vx: (a.vx + b.vx) * 0.35,
+									vy: Math.min(-40, (a.vy + b.vy) * 0.3),
+									r: TIERS[nt].r,
+									tier: nt,
+									angle: 0,
+									av: (Math.random() - 0.5) * 1.8,
+									age: 0.5,
+									born: 0.45,
+								});
+								const pts = TIERS[nt].pts;
+								score += pts;
+								spPips = Math.min(9, spPips + 1);
+								spawnSparks(mx, my, TIERS[nt].spark, `+${pts}`);
+								hudAudio.playMerge(nt);
+								syncHud();
+								break;
+							}
+
+							const nx = dx / dist;
+							const ny = dy / dist;
+							const overlap = (minD - dist) * 0.52;
+							a.x -= nx * overlap;
+							a.y -= ny * overlap;
+							b.x += nx * overlap;
+							b.y += ny * overlap;
+
+							const rvx = b.vx - a.vx;
+							const rvy = b.vy - a.vy;
+							const vn = rvx * nx + rvy * ny;
+							if (vn < 0) {
+								const imp = -(1 + 0.24) * vn * 0.5;
+								a.vx -= imp * nx;
+								a.vy -= imp * ny;
+								b.vx += imp * nx;
+								b.vy += imp * ny;
+								const tx = -ny;
+								const ty = nx;
+								const vt = (rvx * tx + rvy * ty) * 0.08;
+								a.av -= vt / Math.max(10, a.r);
+								b.av += vt / Math.max(10, b.r);
+							}
+						}
+					}
+				}
+
+				if (mergedIds.size > 0) {
+					bodies = bodies.filter((b) => !mergedIds.has(b.id));
+					bodies.push(...spawns);
+				}
+			}
+
+			for (const p of sparks) {
+				p.x += p.vx * dt;
+				p.y += p.vy * dt;
+				p.life -= dt * 2.2;
+			}
+			sparks = sparks.filter((p) => p.life > 0);
+
+			const inDanger = bodies.some((b) => b.age > 1.2 && b.y - b.r < DANGER_Y);
+			if (inDanger) {
+				dangerTimer += dt;
+				if (dangerTimer > 1.8) {
+					gameOver = true;
+					hudAudio.playGameOver();
+					syncHud();
+				}
+			} else {
+				dangerTimer = Math.max(0, dangerTimer - dt * 2);
+			}
+		};
+
+		const draw = () => {
+			ctx.clearRect(0, 0, W, H);
+			ctx.fillStyle = '#0c0e10';
+			ctx.fillRect(0, 0, W, H);
+
+			// Subtle pixel grid backdrop
+			ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+			ctx.lineWidth = 1;
+			for (let x = 16; x < W; x += 16) {
+				ctx.beginPath();
+				ctx.moveTo(x, 0);
+				ctx.lineTo(x, H);
+				ctx.stroke();
+			}
+			for (let y = 16; y < H; y += 16) {
+				ctx.beginPath();
+				ctx.moveTo(0, y);
+				ctx.lineTo(W, y);
+				ctx.stroke();
+			}
+
+			ctx.save();
+			ctx.setLineDash([4, 4]);
+			ctx.strokeStyle = dangerTimer > 0.2 ? 'rgba(229, 77, 71, 0.85)' : 'rgba(255,255,255,0.16)';
+			ctx.beginPath();
+			ctx.moveTo(4, DANGER_Y);
+			ctx.lineTo(W - 4, DANGER_Y);
+			ctx.stroke();
+			ctx.restore();
+
+			if (!gameOver && !paused) {
+				const r = TIERS[curTier].r;
+				const ax = Math.max(r + 3, Math.min(W - r - 3, aimX));
+				ctx.save();
+				ctx.setLineDash([3, 4]);
+				ctx.strokeStyle = 'rgba(255, 250, 0, 0.35)';
+				ctx.beginPath();
+				ctx.moveTo(ax, 26);
+				ctx.lineTo(ax, H - 4);
+				ctx.stroke();
+				ctx.restore();
+				drawVoxelPet(ctx, ax, 26, curTier, 0, dropCooldown > 0 ? 0.65 : 1);
+			}
+
+			for (const b of bodies) {
+				drawVoxelPet(ctx, b.x, b.y, b.tier, b.angle, b.born);
+			}
+
+			// Square pixel confetti sparks on merge!
+			for (const p of sparks) {
+				ctx.save();
+				ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+				if (p.txt) {
+					ctx.font = '700 11px monospace';
+					ctx.fillStyle = p.color;
+					ctx.textAlign = 'center';
+					ctx.fillText(p.txt, p.x, p.y);
+				} else {
+					ctx.fillStyle = p.color;
+					ctx.fillRect(Math.round(p.x - 2), Math.round(p.y - 2), 4, 4);
+				}
+				ctx.restore();
+			}
+		};
+
+		const loop = (now: number) => {
+			if (!active || !raf) return;
+			const dt = Math.min(0.035, (now - lastTime) / 1000);
+			lastTime = now;
+			if (!paused && !gameOver) stepPhysics(dt);
+			draw();
+			raf = requestAnimationFrame(loop);
+		};
+
+		const startLoop = () => {
+			if (raf) return;
+			active = true;
+			lastTime = performance.now();
+			raf = requestAnimationFrame(loop);
+		};
+		const stopLoop = () => {
+			active = false;
+			if (raf) cancelAnimationFrame(raf);
+			raf = 0;
+		};
+
+		const updateAim = (clientX: number) => {
+			const rect = canvas.getBoundingClientRect();
+			if (rect.width > 0) {
+				aimX = ((clientX - rect.left) / rect.width) * W;
+			}
+		};
+
+		canvas.addEventListener('pointermove', (e) => updateAim(e.clientX));
+		canvas.addEventListener('pointerdown', (e) => {
+			updateAim(e.clientX);
+			dropPiece();
+		});
+
+		skillBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const sk = btn.dataset.miniSkill;
+				if (!sk || paused || gameOver) return;
+				if (sk === 'swap') {
+					const tmp = curTier;
+					curTier = nextTier;
+					nextTier = tmp;
+					hudAudio.playTick(true);
+					syncHud();
+					return;
+				}
+				if (sk === 'eliminate' && sp >= 1) {
+					spPips -= 3;
+					const sorted = [...bodies].sort((a, b) => a.tier - b.tier);
+					const victims = new Set(sorted.slice(0, 3).map((b) => b.id));
+					for (const b of bodies) {
+						if (victims.has(b.id)) spawnSparks(b.x, b.y, '#fffa00');
+					}
+					bodies = bodies.filter((b) => !victims.has(b.id));
+					hudAudio.playSkill();
+					syncHud();
+				} else if (sk === 'wind' && sp >= 2) {
+					spPips -= 6;
+					windForce = (Math.random() < 0.5 ? -1 : 1) * 420;
+					windTimer = 0.7;
+					hudAudio.playSkill();
+					syncHud();
+				} else if (sk === 'shake' && sp >= 1) {
+					spPips -= 3;
+					for (const b of bodies) {
+						b.vy -= 140 + Math.random() * 110;
+						b.vx += (Math.random() - 0.5) * 180;
+					}
+					hudAudio.playSkill();
+					syncHud();
+				}
+			});
+		});
+
+		root.querySelector('[data-mini-pause]')?.addEventListener('click', () => {
+			if (gameOver) return;
+			paused = !paused;
+			hudAudio.playTick(!paused);
+			syncHud();
+		});
+		const doRestart = () => {
+			hudAudio.playClick();
+			resetGame();
+		};
+		root.querySelector('[data-mini-reset]')?.addEventListener('click', doRestart);
+		root.querySelector('[data-mini-restart]')?.addEventListener('click', doRestart);
+
+		window.addEventListener('hud-view-change', (ev) => {
+			const view = (ev as CustomEvent<string>).detail;
+			if (view === 'minigame') startLoop();
+			else stopLoop();
+		});
+		document.addEventListener('visibilitychange', () => {
+			if (document.hidden) stopLoop();
+		});
+
+		resetGame();
+		draw();
+	}
+</script>

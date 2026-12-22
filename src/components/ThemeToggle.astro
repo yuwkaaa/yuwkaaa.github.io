@@ -1,44 +1,37 @@
 ---
-// Day/night switch. One shape does both: the sun's rays retract while a bite
-// slides across the disc and turns it into a crescent. The page defaults to
-// day, and the choice is remembered.
+
 ---
 
-<button id="theme-toggle" type="button" aria-label="Switch between day and night">
+<button id="theme-toggle" type="button" aria-label="Switch OPS / LAB display mode" title="Switch OPS / LAB">
 	<svg viewBox="0 0 24 24" aria-hidden="true">
-		<defs>
-			<mask id="tt-bite-mask">
-				<rect x="0" y="0" width="24" height="24" fill="#fff"></rect>
-				<circle class="tt-bite" cx="24" cy="3" r="7" fill="#000"></circle>
-			</mask>
-		</defs>
-		<g class="tt-body">
-			<circle cx="12" cy="12" r="5.2" mask="url(#tt-bite-mask)"></circle>
-		</g>
-		<g class="tt-rays">
-			<line x1="12" y1="1.8" x2="12" y2="4.1"></line>
-			<line x1="12" y1="19.9" x2="12" y2="22.2"></line>
-			<line x1="1.8" y1="12" x2="4.1" y2="12"></line>
-			<line x1="19.9" y1="12" x2="22.2" y2="12"></line>
-			<line x1="4.9" y1="4.9" x2="6.5" y2="6.5"></line>
-			<line x1="17.5" y1="17.5" x2="19.1" y2="19.1"></line>
-			<line x1="4.9" y1="19.1" x2="6.5" y2="17.5"></line>
-			<line x1="17.5" y1="6.5" x2="19.1" y2="4.9"></line>
-		</g>
+		<path d="M12 3v8.5"></path>
+		<path d="M6.8 6.8L4.6 9.5v5.6l3.8 4.4h7.2l3.8-4.4V9.5l-2.2-2.7"></path>
 	</svg>
 </button>
 
 <script>
+	import { hudAudio } from '../lib/hudAudio';
+
 	const button = document.getElementById('theme-toggle');
+	const sync = () => {
+		const light = document.documentElement.dataset.theme === 'light';
+		button?.setAttribute('aria-pressed', String(light));
+		button?.setAttribute('title', light ? 'LAB mode — switch to OPS' : 'OPS mode — switch to LAB');
+		const metaTheme = document.querySelector('meta[name="theme-color"]');
+		if (metaTheme) metaTheme.setAttribute('content', light ? '#e7e8e1' : '#121313');
+	};
+	sync();
 	button?.addEventListener('click', () => {
 		const root = document.documentElement;
-		const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+		const next = root.dataset.theme === 'light' ? 'dark' : 'light';
 		root.dataset.theme = next;
 		try {
 			localStorage.setItem('theme', next);
 		} catch {
 			// private window: the choice simply does not persist
 		}
+		sync();
+		hudAudio.playToggle(next === 'light');
 		window.dispatchEvent(new CustomEvent('themechange', { detail: next }));
 	});
 </script>

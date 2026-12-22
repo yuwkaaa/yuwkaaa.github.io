@@ -13,20 +13,40 @@ const { advisories } = splitRepos(await getRepos());
 // A CVE repo with no writeup yet still gets a card, so nothing goes missing.
 const written = posts.map((p) => p.data.cve).filter((c): c is string => Boolean(c));
 const orphans = advisories.filter((repo) => !written.some((cve) => repo.name.startsWith(cve)));
+const cveCount = posts.filter((p) => p.data.kind === 'cve').length + orphans.length;
+const ctfCount = posts.filter((p) => p.data.kind === 'ctf').length;
+const total = cveCount + ctfCount;
+const pad = (n: number) => String(n).padStart(2, '0');
 ---
 
 <Base title="Research — yuwkaaa" description="Published CVEs and CTF writeups.">
-	<section class="band">
+	<section class="page-head">
 		<div class="wrap">
-			<p class="label">research</p>
-			<h2>Findings and writeups</h2>
-
-			<div class="tabs" role="tablist">
-				<button role="tab" data-filter="all" aria-selected="true">all</button>
-				<button role="tab" data-filter="cve" aria-selected="false">cve</button>
-				<button role="tab" data-filter="ctf" aria-selected="false">ctf</button>
+			<p class="eyebrow"><span class="slash">//</span> ARCHIVE DATABASE <b>YW-RD</b></p>
+			<div class="page-title-row">
+				<h1>Research log</h1>
+				<span class="count-plate"><b>{pad(total)}</b> entries</span>
 			</div>
+			<p class="page-lede">
+				Published CVEs and CTF writeups. Each entry has the code, the measurements and the
+				transcripts behind it.
+			</p>
+			<div class="tabs" role="tablist" aria-label="Filter research">
+				<button type="button" role="tab" data-filter="all" aria-selected="true">
+					<span>ALL</span><b>{pad(total)}</b>
+				</button>
+				<button type="button" role="tab" data-filter="cve" aria-selected="false">
+					<span>CVE</span><b>{pad(cveCount)}</b>
+				</button>
+				<button type="button" role="tab" data-filter="ctf" aria-selected="false">
+					<span>CTF</span><b>{pad(ctfCount)}</b>
+				</button>
+			</div>
+		</div>
+	</section>
 
+	<section class="band band-tight">
+		<div class="wrap">
 			<ul class="grid" id="list">
 				{posts.map((post) => <li data-kind={post.data.kind}><PostCard post={post} /></li>)}
 				{orphans.map((repo) => <li data-kind="cve"><RepoCard repo={repo} /></li>)}

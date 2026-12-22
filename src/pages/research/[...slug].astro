@@ -12,25 +12,44 @@ type Props = CollectionEntry<'research'>;
 
 const post = Astro.props;
 const { Content } = await render(post);
-const { title, description, pubDate, severity, vendor, advisory, repo, event, tags } = post.data;
+const { title, description, pubDate, severity, vendor, advisory, repo, event, tags, cve, kind } =
+	post.data;
 ---
 
 <Base title={`${title} — yuwkaaa`} description={description}>
 	<article class="reading">
-		<h1>{title}</h1>
-		<div class="meta">
-			<span class="chip"><FormattedDate date={pubDate} /></span>
-			{severity && <span class="chip hot">{severity}</span>}
-			{vendor && <span class="chip">{vendor}</span>}
-			{event && <span class="chip">{event}</span>}
-			{tags.map((tag) => <span class="chip">{tag}</span>)}
-		</div>
+		<nav class="crumbs" aria-label="Breadcrumb">
+			<a href="/research/">&#8592; research archive</a>
+			<span aria-hidden="true">/</span>
+			<span>{cve ?? event ?? kind.toUpperCase()}</span>
+		</nav>
+		<header class="article-head">
+			<p class="label">
+				// FIELD REPORT &nbsp;·&nbsp; {cve ?? event ?? kind.toUpperCase()}
+			</p>
+			<h1>{title}</h1>
+			<div class="meta">
+				<span class="chip"><FormattedDate date={pubDate} /></span>
+				{severity && <span class="chip hot">{severity}</span>}
+				{vendor && <span class="chip">{vendor}</span>}
+				{event && <span class="chip">{event}</span>}
+				{tags.map((tag, i) => (i < 4 ? <span class="chip">#{tag}</span> : null))}
+			</div>
+		</header>
 		<Content />
 		{(advisory || repo) && (
-			<p style="margin-top:2.5rem;display:flex;gap:0.6rem;flex-wrap:wrap">
-				{advisory && <a class="btn" href={advisory}>vendor advisory</a>}
-				{repo && <a class="btn ghost" href={repo}>PoC repository</a>}
-			</p>
+			<div class="article-actions">
+				{advisory && (
+					<a class="btn primary" href={advisory}>
+						<span>VENDOR ADVISORY</span><b>&#8599;</b>
+					</a>
+				)}
+				{repo && (
+					<a class="btn ghost" href={repo}>
+						<span>POC REPOSITORY</span><b>&#8599;</b>
+					</a>
+				)}
+			</div>
 		)}
 	</article>
 </Base>

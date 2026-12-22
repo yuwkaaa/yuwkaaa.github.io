@@ -10,13 +10,22 @@ const { post } = Astro.props;
 const { title, description, pubDate, kind, cve, severity, event, tags } = post.data;
 ---
 
-<a class="card" href={`/research/${post.id}/`} data-kind={kind}>
-	<span class="mono">{cve ?? event ?? kind.toUpperCase()}</span>
+<a class="card post-card" href={`/research/${post.id}/`}>
+	<span class="card-glow" aria-hidden="true"></span>
+	<div class="card-head">
+		<span class="card-code">{cve ?? event ?? kind.toUpperCase()}</span>
+		<span class="card-kind">{kind.toUpperCase()} // LOG</span>
+	</div>
 	<h3>{title}</h3>
 	<p>{description}</p>
-	<div class="foot">
-		{severity && <span class="chip hot">{severity}</span>}
-		{tags.slice(0, 3).map((tag) => <span class="chip">{tag}</span>)}
-		<span class="chip"><FormattedDate date={pubDate} /></span>
+	<div class="card-bottom">
+		<div class="foot">
+			{severity && <span class="chip hot">{severity}</span>}
+			{tags.slice(0, 3).map((tag) => <span class="chip">{tag}</span>)}
+		</div>
+		<div class="card-line">
+			<span class="card-date"><FormattedDate date={pubDate} /></span>
+			<span class="card-open">OPEN <b>&#8599;</b></span>
+		</div>
 	</div>
 </a>

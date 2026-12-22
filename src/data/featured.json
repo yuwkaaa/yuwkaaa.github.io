@@ -11,14 +11,12 @@
     "CVE-2026-107268",
     "Vortex",
     "SSReFuse",
-    "Hybrid-Vulnerability-Analyzer",
-    "Enc2Health"
+    "Hybrid-Vulnerability-Analyzer"
   ],
   "show": [
     "Vortex",
     "SSReFuse",
-    "Hybrid-Vulnerability-Analyzer",
-    "Enc2Health"
+    "Hybrid-Vulnerability-Analyzer"
   ],
   "showTopics": [
     "security",
@@ -29,15 +27,15 @@
   ],
   "hide": [
     "yuwkaaa.github.io",
-    "RVCA"
+    "RVCA",
+    "Enc2Health"
   ],
   "describe": {
     "CVE-2026-149801": "TUXEDO Control Center's root daemon runs unprivileged environment variables through a shell",
     "CVE-2026-137307": "wpa_supplicant EAP-FAST on wolfSSL accepts a rogue authenticator with an all-zero master secret",
-    "Vortex": "Research prototype, accepted at NSS 2026.",
+    "Vortex": "Research prototype, accepted at NSS 2026 (SocialSec).",
     "SSReFuse": "Static analysis plus an agentic pass for SSRF detection.",
-    "Hybrid-Vulnerability-Analyzer": "Static analysis and a local LLM in one vulnerability pipeline.",
-    "Enc2Health": "Encrypted query processing for cloud-native health data."
+    "Hybrid-Vulnerability-Analyzer": "Static analysis and a local LLM in one vulnerability pipeline."
   },
   "fallback": [
     {
@@ -100,6 +98,27 @@
       "name": "CVE-2026-107268",
       "description": "miniOrange 2FA for Drupal returns the site API key to anonymous callers",
       "html_url": "https://github.com/yuwkaaa/CVE-2026-107268",
+      "language": "Python",
+      "stargazers_count": 0
+    },
+    {
+      "name": "Vortex",
+      "description": "Research prototype, accepted at NSS 2026 (SocialSec).",
+      "html_url": "https://github.com/yuwkaaa/Vortex",
+      "language": "NSS 2026",
+      "stargazers_count": 0
+    },
+    {
+      "name": "SSReFuse",
+      "description": "Static analysis plus an agentic pass for SSRF detection.",
+      "html_url": "https://github.com/yuwkaaa/SSReFuse",
+      "language": "Python",
+      "stargazers_count": 2
+    },
+    {
+      "name": "Hybrid-Vulnerability-Analyzer",
+      "description": "Static analysis and a local LLM in one vulnerability pipeline.",
+      "html_url": "https://github.com/yuwkaaa/Hybrid-Vulnerability-Analyzer",
       "language": "Python",
       "stargazers_count": 0
     }

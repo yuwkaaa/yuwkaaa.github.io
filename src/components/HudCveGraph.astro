@@ -1,0 +1,1781 @@
+---
+// Interactive 3D Holographic Cyber Attack-Path Diorama — 9 Distinct 3D CVE Topologies.
+// Each CVE has its own bespoke 3D spatial architecture, elevation tiers, branching paths, and 3D entity models:
+//   01 CVE-2026-149801 (TUXEDO tccd)        : Ascending 3D Privilege-Escalation Staircase (USER -> ROOT UID 0)
+//   02 CVE-2026-125753 (ABP Blob Traversal) : 3D Barred Wireframe Sandbox Jailbreak (..\.. escape outside cage)
+//   03 CVE-2026-123618 (ABP OpenIddict 2FA) : Forked Dual-Lane Firewall Detour (bypasses [X] LOCKED 2FA wall)
+//   04 CVE-2026-112071 (TYPO3 Mass Cancel)  : 1-to-3 Parallel Fan-Out Mass Order DoS Spray
+//   05 CVE-2026-113468 (TYPO3 PayPal IPN)   : Impersonation Triangle (Real PayPal disconnected vs Forged IPN)
+//   06 CVE-2026-118569 (Drupal Authz)       : Central Hub-and-Spoke Dual Privilege Spill
+//   07 CVE-2026-118570 (Drupal CSRF)        : 3-Party Triangular CSRF Cookie Relay (Evil Site -> Browser -> CMS)
+//   08 CVE-2026-107268 (Drupal miniOrange)  : Bidirectional Boomerang Secret Exfiltration Loop
+//   09 CVE-2026-137307 (wpa_supplicant)     : Wireless Rogue AP RF Bridge + Elevated Zero-Key Core
+import HudIcon from './HudIcon.astro';
+---
+
+<div class="hud-cve-graph" data-hud-cve-graph>
+	<div class="panel-head panel-head-overlay panel-head-interactive">
+		<span class="panel-crumb" data-cg-crumb>ARCH // LPE STAIRCASE · TUXEDO TCCD</span>
+		<div class="panel-title-row">
+			<strong class="panel-title" data-cg-cve>CVE-2026-149801</strong>
+			<span class="cg-sev-pill" data-cg-sev>8.5 HIGH</span>
+		</div>
+		<i class="panel-rule" aria-hidden="true"></i>
+	</div>
+
+	<!-- Compact left-edge 3D viewport controls -->
+	<div class="core-dock-controls" aria-label="3D topology controls">
+		<button type="button" data-cg-ctrl="in" aria-label="Zoom in 3D topology" title="Zoom in">+</button>
+		<button type="button" data-cg-ctrl="out" aria-label="Zoom out 3D topology" title="Zoom out">&#8722;</button>
+		<button type="button" data-cg-ctrl="reset" aria-label="Reset 3D camera" title="Reset view">
+			<HudIcon name="reset" size={14} />
+		</button>
+		<button
+			type="button"
+			data-cg-ctrl="spin"
+			aria-label="Pause 3D orbit"
+			aria-pressed="false"
+			title="Pause / resume 3D orbit"
+		>
+			<HudIcon name="pause" size={14} class="ic-pause" />
+			<HudIcon name="play" size={14} class="ic-play" />
+		</button>
+	</div>
+
+	<div class="cg-stage" data-cg-stage>
+		<canvas class="cg-canvas" data-cg-canvas aria-label="Interactive 3D CVE Attack Topology Hologram"></canvas>
+	</div>
+
+	<!-- Floating Endfield stage & CVE inspector bar above bottom wings -->
+	<div class="cg-callout">
+		<div class="cg-callout-info">
+			<div class="cg-callout-top">
+				<span class="cg-step-tag" data-cg-step-role>VICTIM / SERVER · 04/04</span>
+				<span class="cg-step-name" data-cg-step-name>ROOT HOST (UID 0)</span>
+				<span class="cg-counter" data-cg-idx>01/09</span>
+			</div>
+			<span class="cg-step-desc" data-cg-step-desc>
+				Target Linux machine executes arbitrary commands as root (uid 0) — full local privilege escalation.
+			</span>
+			<div class="cg-stage-pills" data-cg-stage-pills role="group" aria-label="Attack stages"></div>
+		</div>
+		<div class="cg-callout-actions">
+			<button type="button" class="cg-btn-nav" data-cg-prev title="Previous CVE" aria-label="Previous CVE">&#9666;</button>
+			<button type="button" class="cg-btn-nav" data-cg-next title="Next CVE" aria-label="Next CVE">&#9656;</button>
+			<button type="button" class="cg-btn-open" data-cg-open data-hud-view="cve:cve-2026-149801" data-hud-dir="forward">
+				DOSSIER &#8599;
+			</button>
+		</div>
+	</div>
+</div>
+
+<script>
+	import { hudAudio } from '../lib/hudAudio';
+
+	type EntityKind =
+		| 'attacker'
+		| 'gateway'
+		| 'service'
+		| 'server'
+		| 'container'
+		| 'blocked'
+		| 'browser'
+		| 'wireless'
+		| 'db';
+
+	type EdgeStyle = 'attack' | 'bypass' | 'escalate' | 'blocked' | 'return' | 'wireless';
+
+	type TopoNode = {
+		tag: string;
+		pill: string;
+		roleLabel: string;
+		label: string;
+		kind: EntityKind;
+		detail: string;
+		x: number;
+		y: number;
+		z: number;
+	};
+
+	type TopoEdge = {
+		from: number;
+		to: number;
+		label?: string;
+		style: EdgeStyle;
+		arcY?: number;
+		bendZ?: number;
+	};
+
+	type TopoFloor = 'staircase' | 'jail' | 'detour' | 'fanout' | 'spoof' | 'hub' | 'triangle' | 'boomerang' | 'wireless';
+
+	type CveChain = {
+		id: string;
+		cve: string;
+		arch: string;
+		vendor: string;
+		sev: string;
+		floor: TopoFloor;
+		defaultRotY: number;
+		defaultRotX: number;
+		defaultSel: number;
+		nodes: TopoNode[];
+		edges: TopoEdge[];
+	};
+
+	const CHAINS: CveChain[] = [
+		{
+			id: 'cve-2026-149801',
+			cve: 'CVE-2026-149801',
+			arch: 'LPE STAIRCASE',
+			vendor: 'TUXEDO tccd',
+			sev: '8.5 HIGH',
+			floor: 'staircase',
+			defaultRotY: -0.36,
+			defaultRotX: 0.42,
+			defaultSel: 3,
+			nodes: [
+				{
+					tag: 'RING 3 · ATK',
+					pill: '01 USER',
+					roleLabel: 'ATTACKER · RING 3',
+					label: 'LOCAL USER',
+					kind: 'attacker',
+					detail: 'Unprivileged local user spawns a desktop process with shell metacharacters in DISPLAY / XAUTHORITY.',
+					x: -1.24,
+					y: 0.0,
+					z: 0.56,
+				},
+				{
+					tag: 'TIER 1 · PROC',
+					pill: '02 PROC',
+					roleLabel: 'HARVEST · /PROC',
+					label: '/proc/environ',
+					kind: 'gateway',
+					detail: 'Privileged tccd daemon reads raw environment variables from unprivileged user PIDs without sanitization.',
+					x: -0.44,
+					y: 0.16,
+					z: 0.16,
+				},
+				{
+					tag: 'TIER 2 · DAEMON',
+					pill: '03 TCCD',
+					roleLabel: 'EXEC · SHELL',
+					label: 'tccd execSync()',
+					kind: 'service',
+					detail: 'DisplayRefreshRateWorker interpolates attacker env strings directly into child_process.execSync().',
+					x: 0.36,
+					y: 0.32,
+					z: -0.22,
+				},
+				{
+					tag: 'RING 0 · ROOT',
+					pill: '04 ROOT',
+					roleLabel: 'VICTIM · UID 0',
+					label: 'ROOT HOST (UID 0)',
+					kind: 'server',
+					detail: 'Linux host executes arbitrary shell commands as root (uid 0) — vertical local privilege escalation.',
+					x: 1.14,
+					y: 0.48,
+					z: -0.56,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: 'DISPLAY=$(cmd)', style: 'attack', arcY: 0.46 },
+				{ from: 1, to: 2, label: 'Harvest Env', style: 'bypass', arcY: 0.44 },
+				{ from: 2, to: 3, label: 'Shell Inject', style: 'escalate', arcY: 0.48 },
+			],
+		},
+		{
+			id: 'cve-2026-125753',
+			cve: 'CVE-2026-125753',
+			arch: 'CONTAINER JAILBREAK',
+			vendor: 'ABP Framework',
+			sev: '8.2 HIGH',
+			floor: 'jail',
+			defaultRotY: -0.26,
+			defaultRotX: 0.46,
+			defaultSel: 3,
+			nodes: [
+				{
+					tag: 'REMOTE · ATK',
+					pill: '01 ATK',
+					roleLabel: 'ATTACKER · ANON',
+					label: 'UNAUTH CLIENT',
+					kind: 'attacker',
+					detail: 'Anonymous remote client sends GET /api/blogging/files/..%5C..%5C..%5C<file> with zero credentials.',
+					x: -1.36,
+					y: 0.0,
+					z: 0.24,
+				},
+				{
+					tag: 'PUBLIC · API',
+					pill: '02 API',
+					roleLabel: 'ENDPOINT · NO AUTH',
+					label: 'Volo.Blogging',
+					kind: 'gateway',
+					detail: 'Blogging file controller lacks [Authorize] and forwards the raw blob name directly into storage.',
+					x: -0.58,
+					y: 0.0,
+					z: -0.44,
+				},
+				{
+					tag: 'SANDBOX · JAIL',
+					pill: '03 CAGE',
+					roleLabel: 'BREACHED CONTAINER',
+					label: 'Path.Combine() CAGE',
+					kind: 'container',
+					detail: 'DefaultBlobFilePathCalculator joins path segments inside the blob cage with no containment check.',
+					x: 0.22,
+					y: 0.0,
+					z: -0.14,
+				},
+				{
+					tag: 'OUTSIDE · HOST',
+					pill: '04 WIN32',
+					roleLabel: 'VICTIM · HOST FS',
+					label: 'WIN32 HOST FS',
+					kind: 'server',
+					detail: 'Traversal leaps straight OUT of the blob sandbox cage onto arbitrary Windows host files & secrets.',
+					x: 1.24,
+					y: 0.14,
+					z: 0.42,
+				},
+				{
+					tag: 'INTENDED · BLOB',
+					pill: '05 SAFE',
+					roleLabel: 'EXPECTED TARGET',
+					label: 'INTENDED BLOB',
+					kind: 'db',
+					detail: 'Intended safe blob directory stays untouched while the backslash payload escapes outward to host disk.',
+					x: 0.28,
+					y: 0.0,
+					z: 0.72,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: 'GET ..%5C..%5C', style: 'attack', arcY: 0.48 },
+				{ from: 1, to: 2, label: 'No [Authorize]', style: 'bypass', arcY: 0.44 },
+				{ from: 2, to: 4, label: 'Expected Scope', style: 'blocked', arcY: 0.2 },
+				{ from: 2, to: 3, label: 'ESCAPE CAGE', style: 'escalate', arcY: 0.78 },
+			],
+		},
+		{
+			id: 'cve-2026-123618',
+			cve: 'CVE-2026-123618',
+			arch: 'FORKED 2FA DETOUR',
+			vendor: 'ABP OpenIddict',
+			sev: '7.6 HIGH',
+			floor: 'detour',
+			defaultRotY: -0.22,
+			defaultRotX: 0.48,
+			defaultSel: 4,
+			nodes: [
+				{
+					tag: 'LOCKED · ATK',
+					pill: '01 USER',
+					roleLabel: 'ATTACKER · RESTRICTED',
+					label: 'LOCKED / 2FA USER',
+					kind: 'attacker',
+					detail: 'Locked-out, deactivated, or 2FA-enforced account sends an OpenIddict password-grant POST /token.',
+					x: -1.32,
+					y: 0.0,
+					z: 0.06,
+				},
+				{
+					tag: 'SKIPPED · GATE',
+					pill: '02 2FA [X]',
+					roleLabel: 'BYPASSED CHECK',
+					label: '2FA / LOCKOUT WALL',
+					kind: 'blocked',
+					detail: 'Local CanSignInAsync(), lockout enforcement, and 2FA challenge sit on the upper branch — completely skipped!',
+					x: -0.22,
+					y: 0.08,
+					z: -0.68,
+				},
+				{
+					tag: 'DETOUR · EXT',
+					pill: '03 DETOUR',
+					roleLabel: 'BYPASS LANE',
+					label: 'ExternalLogin',
+					kind: 'gateway',
+					detail: 'IExternalLoginProvider validates the password on the lower detour without calling local pre-sign-in checks.',
+					x: -0.26,
+					y: 0.0,
+					z: 0.68,
+				},
+				{
+					tag: 'TOKEN · IDP',
+					pill: '04 MINT',
+					roleLabel: 'IDP · TOKEN MINT',
+					label: 'OpenIddict JWT',
+					kind: 'service',
+					detail: 'OpenIddict immediately mints and signs a valid OAuth bearer JWT for the restricted account.',
+					x: 0.56,
+					y: 0.0,
+					z: 0.18,
+				},
+				{
+					tag: 'VICTIM · API',
+					pill: '05 API',
+					roleLabel: 'VICTIM · SERVER',
+					label: 'PROTECTED API',
+					kind: 'server',
+					detail: 'Protected API accepts the minted bearer JWT — full 2FA and account-lockout authentication bypass.',
+					x: 1.32,
+					y: 0.0,
+					z: -0.18,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: 'SKIPPED 2FA', style: 'blocked', arcY: 0.34 },
+				{ from: 0, to: 2, label: 'POST /token', style: 'attack', arcY: 0.44 },
+				{ from: 2, to: 3, label: 'Skip PreSignIn', style: 'bypass', arcY: 0.46 },
+				{ from: 3, to: 4, label: 'Bearer JWT', style: 'escalate', arcY: 0.46 },
+			],
+		},
+		{
+			id: 'cve-2026-112071',
+			cve: 'CVE-2026-112071',
+			arch: '1-TO-3 FAN-OUT DOS',
+			vendor: 'TYPO3 EXT:shop',
+			sev: '7.5 HIGH',
+			floor: 'fanout',
+			defaultRotY: -0.28,
+			defaultRotX: 0.47,
+			defaultSel: 1,
+			nodes: [
+				{
+					tag: 'UNAUTH · ATK',
+					pill: '01 ATK',
+					roleLabel: 'ATTACKER · ANON',
+					label: 'ANON VISITOR',
+					kind: 'attacker',
+					detail: 'Unauthenticated attacker scripts sequential POST requests enumerating order UIDs 1..N.',
+					x: -1.36,
+					y: 0.0,
+					z: 0.0,
+				},
+				{
+					tag: 'NO GATE · PHP',
+					pill: '02 ROUTE',
+					roleLabel: 'CONTROLLER · NO AUTH',
+					label: 'cancelAction()',
+					kind: 'gateway',
+					detail: 'BasketOrderController::cancelAction() never checks session ownership or caller authorization.',
+					x: -0.34,
+					y: 0.04,
+					z: 0.0,
+				},
+				{
+					tag: 'VICTIM · #101',
+					pill: '03 #101',
+					roleLabel: 'ORDER RECORD #101',
+					label: 'ORDER #101 [VOID]',
+					kind: 'db',
+					detail: 'Customer unpaid order #101 is forcibly flipped from prepared to canceled without user consent.',
+					x: 0.94,
+					y: 0.0,
+					z: -0.82,
+				},
+				{
+					tag: 'VICTIM · #102',
+					pill: '04 #102',
+					roleLabel: 'ORDER RECORD #102',
+					label: 'ORDER #102 [VOID]',
+					kind: 'db',
+					detail: 'Sequential ID sweep wipes active checkout order #102 across the e-commerce database.',
+					x: 1.32,
+					y: 0.0,
+					z: 0.0,
+				},
+				{
+					tag: 'VICTIM · #103',
+					pill: '05 #103',
+					roleLabel: 'ORDER RECORD #103',
+					label: 'ORDER #103 [VOID]',
+					kind: 'db',
+					detail: 'Entire store order queue collapses under automated unauthenticated fan-out cancellation (Mass DoS).',
+					x: 0.94,
+					y: 0.0,
+					z: 0.82,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: 'POST uid=1..N', style: 'attack', arcY: 0.44 },
+				{ from: 1, to: 2, label: 'VOID #101', style: 'escalate', arcY: 0.56 },
+				{ from: 1, to: 3, label: 'VOID #102', style: 'attack', arcY: 0.34 },
+				{ from: 1, to: 4, label: 'VOID #103', style: 'escalate', arcY: 0.52 },
+			],
+		},
+		{
+			id: 'cve-2026-113468',
+			cve: 'CVE-2026-113468',
+			arch: 'IMPERSONATION TRIANGLE',
+			vendor: 'TYPO3 PayPal IPN',
+			sev: 'HIGH',
+			floor: 'spoof',
+			defaultRotY: -0.24,
+			defaultRotX: 0.46,
+			defaultSel: 4,
+			nodes: [
+				{
+					tag: 'SPOOF · ATK',
+					pill: '01 SPOOF',
+					roleLabel: 'ATTACKER · IMPOSTOR',
+					label: 'FORGED IPN HOST',
+					kind: 'attacker',
+					detail: 'External attacker impersonates PayPal and sends a crafted IPN POST targeting an unpaid order.',
+					x: -1.24,
+					y: 0.0,
+					z: 0.62,
+				},
+				{
+					tag: 'UNCHECKED · REAL',
+					pill: '02 PAYPAL',
+					roleLabel: 'REAL PAYPAL · IGNORED',
+					label: 'REAL PAYPAL (UNUSED)',
+					kind: 'blocked',
+					detail: 'Legitimate PayPal origin and cryptographic signature are never contacted or verified by the shop.',
+					x: -1.06,
+					y: 0.1,
+					z: -0.68,
+				},
+				{
+					tag: 'WEBHOOK · NO SIG',
+					pill: '03 IPN',
+					roleLabel: 'CALLBACK · UNVERIFIED',
+					label: 'IPN WEBHOOK',
+					kind: 'gateway',
+					detail: 'TYPO3 EXT:shop callback trusts any inbound IPN payload without origin or HMAC/cert verification.',
+					x: -0.14,
+					y: 0.0,
+					z: 0.08,
+				},
+				{
+					tag: 'PARSER · MAP',
+					pill: '04 MAP',
+					roleLabel: 'STATE · OVERWRITE',
+					label: 'Payment Mapper',
+					kind: 'service',
+					detail: 'Untrusted payment fields directly overwrite stored transaction status on the unpaid customer order.',
+					x: 0.62,
+					y: 0.0,
+					z: -0.34,
+				},
+				{
+					tag: 'VICTIM · DB',
+					pill: '05 PAID',
+					roleLabel: 'VICTIM · ORDER DB',
+					label: 'SHOP DB (PAID)',
+					kind: 'server',
+					detail: 'E-commerce server marks unpaid orders as PAID using attacker-forged PayPal confirmation.',
+					x: 1.32,
+					y: 0.0,
+					z: 0.24,
+				},
+			],
+			edges: [
+				{ from: 1, to: 2, label: 'NO SIG CHECK', style: 'blocked', arcY: 0.34 },
+				{ from: 0, to: 2, label: 'Forged IPN', style: 'attack', arcY: 0.48 },
+				{ from: 2, to: 3, label: 'Trust Raw POST', style: 'bypass', arcY: 0.46 },
+				{ from: 3, to: 4, label: 'Mark PAID', style: 'escalate', arcY: 0.46 },
+			],
+		},
+		{
+			id: 'cve-2026-118569',
+			cve: 'CVE-2026-118569',
+			arch: 'HUB-AND-SPOKE SPILL',
+			vendor: 'Drupal Fasttoggle',
+			sev: '7.1 HIGH',
+			floor: 'hub',
+			defaultRotY: -0.3,
+			defaultRotX: 0.48,
+			defaultSel: 4,
+			nodes: [
+				{
+					tag: 'LOW-PRIV · ATK',
+					pill: '01 EDITOR',
+					roleLabel: 'ATTACKER · LOW PRIV',
+					label: 'LOW-PRIV EDITOR',
+					kind: 'attacker',
+					detail: 'User with only "use fasttoggle" targets restricted draft nodes & hidden comments by ID.',
+					x: -1.34,
+					y: 0.0,
+					z: 0.0,
+				},
+				{
+					tag: 'CENTRAL · HUB',
+					pill: '02 HUB',
+					roleLabel: 'ROUTE · NO ACCESS()',
+					label: '/fasttoggle/* HUB',
+					kind: 'service',
+					detail: 'Fasttoggle central router skips Drupal entity->access() and per-bundle toggle permission checks.',
+					x: -0.28,
+					y: 0.1,
+					z: 0.0,
+				},
+				{
+					tag: 'SPOKE A · NODE',
+					pill: '03 DRAFTS',
+					roleLabel: 'ENTITY · DRAFTS',
+					label: 'PRIVATE DRAFTS',
+					kind: 'db',
+					detail: 'Flips status = 1 on unpublished private drafts without revision audit trails.',
+					x: 0.54,
+					y: 0.0,
+					z: -0.66,
+				},
+				{
+					tag: 'SPOKE B · CMT',
+					pill: '04 CMTS',
+					roleLabel: 'ENTITY · COMMENTS',
+					label: 'HIDDEN COMMENTS',
+					kind: 'db',
+					detail: 'Simultaneously toggles restricted comments & sticky flags across arbitrary entity bundles.',
+					x: 0.54,
+					y: 0.0,
+					z: 0.66,
+				},
+				{
+					tag: 'VICTIM · SITE',
+					pill: '05 SITE',
+					roleLabel: 'VICTIM · DRUPAL CMS',
+					label: 'PUBLIC DRUPAL',
+					kind: 'server',
+					detail: 'Restricted internal drafts and hidden comments spill live onto the public Drupal website.',
+					x: 1.34,
+					y: 0.0,
+					z: 0.0,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: 'Skip access()', style: 'attack', arcY: 0.45 },
+				{ from: 1, to: 2, label: 'status = 1', style: 'bypass', arcY: 0.42 },
+				{ from: 1, to: 3, label: 'publish = 1', style: 'bypass', arcY: 0.42 },
+				{ from: 2, to: 4, label: 'Public Expose', style: 'escalate', arcY: 0.42 },
+				{ from: 3, to: 4, label: 'Public Expose', style: 'escalate', arcY: 0.42 },
+			],
+		},
+		{
+			id: 'cve-2026-118570',
+			cve: 'CVE-2026-118570',
+			arch: '3-PARTY CSRF RELAY',
+			vendor: 'Drupal Fasttoggle',
+			sev: '13/25 MOD',
+			floor: 'triangle',
+			defaultRotY: -0.18,
+			defaultRotX: 0.46,
+			defaultSel: 1,
+			nodes: [
+				{
+					tag: 'LURE · ATK',
+					pill: '01 EVIL',
+					roleLabel: 'ATTACKER · WEBSITE',
+					label: 'MALICIOUS SITE',
+					kind: 'attacker',
+					detail: 'Attacker-controlled webpage triggers a top-level GET navigation inside a logged-in editor tab.',
+					x: -1.2,
+					y: 0.0,
+					z: 0.56,
+				},
+				{
+					tag: 'RELAY · COOKIE',
+					pill: '02 BROWSER',
+					roleLabel: 'VICTIM · BROWSER',
+					label: 'VICTIM BROWSER',
+					kind: 'browser',
+					detail: 'Logged-in editor browser automatically attaches Drupal session cookies on top-level GET (SameSite=Lax).',
+					x: -0.04,
+					y: 0.22,
+					z: -0.68,
+				},
+				{
+					tag: 'NO TOKEN · GET',
+					pill: '03 ROUTE',
+					roleLabel: 'ENDPOINT · NO CSRF',
+					label: 'NO _csrf_token',
+					kind: 'gateway',
+					detail: 'Fasttoggle endpoint mutates published state over HTTP GET without requiring a CSRF token.',
+					x: 0.72,
+					y: 0.0,
+					z: -0.02,
+				},
+				{
+					tag: 'VICTIM · CMS',
+					pill: '04 CMS',
+					roleLabel: 'VICTIM · DRUPAL CMS',
+					label: 'DRUPAL CMS',
+					kind: 'server',
+					detail: 'Drupal silently publishes or unpublishes arbitrary pages under the tricked editor session.',
+					x: 1.2,
+					y: 0.0,
+					z: 0.56,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: 'Top-Level GET', style: 'attack', arcY: 0.52 },
+				{ from: 1, to: 2, label: '+ SameSite=Lax', style: 'bypass', arcY: 0.44 },
+				{ from: 2, to: 3, label: 'GET Mutate', style: 'escalate', arcY: 0.42 },
+				{ from: 0, to: 3, label: 'NO DIRECT AUTH', style: 'blocked', arcY: 0.12 },
+			],
+		},
+		{
+			id: 'cve-2026-107268',
+			cve: 'CVE-2026-107268',
+			arch: 'BOOMERANG EXFIL LOOP',
+			vendor: 'Drupal miniOrange',
+			sev: '12/25 MOD',
+			floor: 'boomerang',
+			defaultRotY: -0.24,
+			defaultRotX: 0.46,
+			defaultSel: 2,
+			nodes: [
+				{
+					tag: 'ANON · ATK',
+					pill: '01 CALLER',
+					roleLabel: 'ATTACKER · ANON',
+					label: 'ANON CALLER',
+					kind: 'attacker',
+					detail: 'Unauthenticated caller sends a single JSON POST with any wrong apiKey — and catches the real key back!',
+					x: -1.28,
+					y: 0.0,
+					z: 0.16,
+				},
+				{
+					tag: 'PUBLIC · ENTRY',
+					pill: '02 ROUTE',
+					roleLabel: 'ROUTE · _access: TRUE',
+					label: '/headless/login',
+					kind: 'gateway',
+					detail: 'Public route exposes _access: TRUE and passes anonymous requests straight to the headless handler.',
+					x: -0.22,
+					y: 0.0,
+					z: -0.58,
+				},
+				{
+					tag: 'ECHO · HTTP 400',
+					pill: '03 400 ERR',
+					roleLabel: 'REFLECTOR · LEAK',
+					label: 'HTTP 400 ECHO',
+					kind: 'service',
+					detail: 'Error branch echoes the stored customer API key (originalkey — also valid to skip 2FA) in plain JSON.',
+					x: 0.62,
+					y: 0.12,
+					z: 0.04,
+				},
+				{
+					tag: 'SECRET · STORE',
+					pill: '04 VAULT',
+					roleLabel: 'VICTIM · 2FA VAULT',
+					label: '2FA KEY VAULT',
+					kind: 'db',
+					detail: 'Site 2FA bypass credential is pulled straight from storage and bounced back to the anonymous caller.',
+					x: 1.32,
+					y: 0.0,
+					z: -0.46,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: 'POST bad key', style: 'attack', arcY: 0.44 },
+				{ from: 1, to: 2, label: '_access: TRUE', style: 'bypass', arcY: 0.44 },
+				{ from: 3, to: 2, label: 'Read Secret', style: 'escalate', arcY: 0.42 },
+				{ from: 2, to: 0, label: 'ECHO: originalkey', style: 'return', arcY: 0.22, bendZ: 0.72 },
+			],
+		},
+		{
+			id: 'cve-2026-137307',
+			cve: 'CVE-2026-137307',
+			arch: 'ROGUE AP RF BRIDGE',
+			vendor: 'wpa_supplicant',
+			sev: '2.3 LOW',
+			floor: 'wireless',
+			defaultRotY: -0.28,
+			defaultRotX: 0.44,
+			defaultSel: 2,
+			nodes: [
+				{
+					tag: 'RF · ROGUE AP',
+					pill: '01 AP',
+					roleLabel: 'ATTACKER · ROGUE AP',
+					label: 'ROGUE WIFI AP',
+					kind: 'wireless',
+					detail: 'Adjacent rogue Wi-Fi AP initiates an EAP-FAST handshake against a client holding a >252B PAC-Opaque ticket.',
+					x: -1.32,
+					y: 0.0,
+					z: 0.12,
+				},
+				{
+					tag: 'TLS · WOLFSSL',
+					pill: '02 TLS',
+					roleLabel: 'CALLBACK · FAILURE',
+					label: 'tls_wolfssl.c',
+					kind: 'gateway',
+					detail: 'wolfSSL session-secret callback processes the oversized PAC buffer and fails key export silently.',
+					x: -0.28,
+					y: 0.0,
+					z: -0.42,
+				},
+				{
+					tag: 'DERIVE · ZERO',
+					pill: '03 KEY',
+					roleLabel: 'WEAK MASTER SECRET',
+					label: 'ZERO KEY 0x00*48',
+					kind: 'service',
+					detail: 'TLS master secret stays 48 bytes of 0x00 while the EAP-FAST handshake still completes cleanly.',
+					x: 0.46,
+					y: 0.34,
+					z: 0.26,
+				},
+				{
+					tag: 'VICTIM · STA',
+					pill: '04 CLIENT',
+					roleLabel: 'VICTIM · WIFI HOST',
+					label: 'WIFI CLIENT HOST',
+					kind: 'server',
+					detail: 'Victim station finishes Wi-Fi authentication using a deterministic all-zero key known to the Rogue AP.',
+					x: 1.32,
+					y: 0.0,
+					z: -0.14,
+				},
+			],
+			edges: [
+				{ from: 0, to: 1, label: '>252B PAC RF', style: 'wireless', arcY: 0.46 },
+				{ from: 1, to: 2, label: 'sess_sec_cb()', style: 'attack', arcY: 0.52 },
+				{ from: 2, to: 3, label: '0x00*48 Secret', style: 'escalate', arcY: 0.52 },
+				{ from: 3, to: 0, label: 'KNOWN ZERO KEY', style: 'return', arcY: 0.16, bendZ: 0.78 },
+			],
+		},
+	];
+
+	const PAL_COLORS: Record<string, { acc: string; accRgb: string; ink: string; sec: string }> = {
+		default: { acc: '#fffa00', accRgb: '255, 250, 0', ink: '#111111', sec: '#fffa00' },
+		cobalt: { acc: '#ffd400', accRgb: '255, 212, 0', ink: '#071222', sec: '#22d3ee' },
+		crimson: { acc: '#ff2a3c', accRgb: '255, 42, 60', ink: '#ffffff', sec: '#ff5c6a' },
+		mono: { acc: '#ffffff', accRgb: '255, 255, 255', ink: '#0a0a0a', sec: '#d4d4d4' },
+		sakura: { acc: '#e11d36', accRgb: '225, 29, 54', ink: '#ffffff', sec: '#fb7185' },
+	};
+
+	const root = document.querySelector<HTMLElement>('[data-hud-cve-graph]');
+	const stage = root?.querySelector<HTMLElement>('[data-cg-stage]');
+	const canvas = root?.querySelector<HTMLCanvasElement>('[data-cg-canvas]');
+
+	if (root && stage && canvas) {
+		const ctx = canvas.getContext('2d')!;
+		const crumbEl = root.querySelector('[data-cg-crumb]');
+		const cveEl = root.querySelector('[data-cg-cve]');
+		const sevEl = root.querySelector('[data-cg-sev]');
+		const roleEl = root.querySelector('[data-cg-step-role]');
+		const nameEl = root.querySelector('[data-cg-step-name]');
+		const descEl = root.querySelector('[data-cg-step-desc]');
+		const idxEl = root.querySelector('[data-cg-idx]');
+		const openBtn = root.querySelector<HTMLButtonElement>('[data-cg-open]');
+		const pillsWrap = root.querySelector<HTMLElement>('[data-cg-stage-pills]');
+
+		let chainIdx = 0;
+		let selectedNode = CHAINS[0].defaultSel;
+		let rotY = CHAINS[0].defaultRotY;
+		let rotX = CHAINS[0].defaultRotX;
+		let velY = 0;
+		let velX = 0;
+		let zoom = 1.0;
+		let targetZoom = 1.0;
+		let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+		let viewW = 536;
+		let viewH = 536;
+		let dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+		let active = false;
+		let raf = 0;
+		let dragging = false;
+		let movedDist = 0;
+		let lx = 0;
+		let ly = 0;
+
+		type HitTarget = { idx: number; sx: number; sy: number; r: number };
+		let hitTargets: HitTarget[] = [];
+
+		// Rising holographic data motes across the optical chamber
+		const motes = Array.from({ length: 28 }, (_, i) => ({
+			x: (((i * 73) % 36) - 18) * 0.1,
+			z: (((i * 41) % 22) - 11) * 0.1,
+			phase: (i * 0.17) % 1,
+			spd: 0.15 + (i % 5) * 0.04,
+		}));
+
+		const resize = () => {
+			const rect = stage.getBoundingClientRect();
+			viewW = Math.max(260, Math.round(rect.width || 536));
+			viewH = Math.max(260, Math.round(rect.height || 536));
+			dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+			canvas.width = Math.round(viewW * dpr);
+			canvas.height = Math.round(viewH * dpr);
+		};
+
+		const rebuildPills = () => {
+			if (!pillsWrap) return;
+			const ch = CHAINS[chainIdx];
+			pillsWrap.innerHTML = '';
+			ch.nodes.forEach((nd, i) => {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = `cg-stage-pill${i === selectedNode ? ' is-on' : ''}`;
+				btn.dataset.cgStageBtn = String(i);
+				btn.textContent = nd.pill;
+				btn.addEventListener('click', () => {
+					selectedNode = i;
+					hudAudio.playTick(true);
+					syncUI(false);
+				});
+				pillsWrap.appendChild(btn);
+			});
+		};
+
+		const syncUI = (rebuild = true) => {
+			const ch = CHAINS[chainIdx];
+			if (selectedNode >= ch.nodes.length) selectedNode = ch.nodes.length - 1;
+			const nd = ch.nodes[selectedNode] ?? ch.nodes[ch.nodes.length - 1];
+			if (crumbEl) crumbEl.textContent = `ARCH // ${ch.arch} · ${ch.vendor.toUpperCase()}`;
+			if (cveEl) cveEl.textContent = ch.cve;
+			if (sevEl) sevEl.textContent = ch.sev;
+			if (idxEl) idxEl.textContent = `${String(chainIdx + 1).padStart(2, '0')}/${String(CHAINS.length).padStart(2, '0')}`;
+			if (roleEl) roleEl.textContent = `${nd.roleLabel} · 0${selectedNode + 1}/0${ch.nodes.length}`;
+			if (nameEl) nameEl.textContent = nd.label;
+			if (descEl) descEl.textContent = nd.detail;
+			if (openBtn) openBtn.dataset.hudView = `cve:${ch.id}`;
+			if (rebuild) {
+				rebuildPills();
+			} else if (pillsWrap) {
+				pillsWrap.querySelectorAll<HTMLButtonElement>('[data-cg-stage-btn]').forEach((b) => {
+					b.classList.toggle('is-on', Number(b.dataset.cgStageBtn) === selectedNode);
+				});
+			}
+		};
+
+		// Deeper 3D perspective camera (fov = 4.65) for genuine Endfield optical chamber depth!
+		const project3D = (x: number, y: number, z: number) => {
+			const cy = Math.cos(rotY);
+			const sy = Math.sin(rotY);
+			const cx = Math.cos(rotX);
+			const sx = Math.sin(rotX);
+
+			const x1 = x * cy - z * sy;
+			const z1 = x * sy + z * cy;
+			const y2 = y * cx - z1 * sx;
+			const z2 = y * sx + z1 * cx;
+
+			const fov = 4.65;
+			const persp = fov / Math.max(1.2, fov - z2);
+			const unit = Math.min(viewW, viewH) * 0.195 * zoom;
+			return {
+				sx: viewW * 0.515 + x1 * unit * persp,
+				sy: viewH * 0.465 - y2 * unit * persp,
+				sz: z2,
+				scale: persp,
+			};
+		};
+
+		const drawLine3D = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
+			const a = project3D(x0, y0, z0);
+			const b = project3D(x1, y1, z1);
+			ctx.beginPath();
+			ctx.moveTo(a.sx, a.sy);
+			ctx.lineTo(b.sx, b.sy);
+			ctx.stroke();
+		};
+
+		const drawBox3D = (
+			cx: number,
+			y0: number,
+			cz: number,
+			wx: number,
+			hy: number,
+			dz: number,
+			topCol: string,
+			sideACol: string,
+			sideBCol: string,
+			strokeCol: string,
+		) => {
+			const hx = wx * 0.5;
+			const hz = dz * 0.5;
+			const pts = [
+				project3D(cx - hx, y0, cz - hz),
+				project3D(cx + hx, y0, cz - hz),
+				project3D(cx + hx, y0, cz + hz),
+				project3D(cx - hx, y0, cz + hz),
+				project3D(cx - hx, y0 + hy, cz - hz),
+				project3D(cx + hx, y0 + hy, cz - hz),
+				project3D(cx + hx, y0 + hy, cz + hz),
+				project3D(cx - hx, y0 + hy, cz + hz),
+			];
+
+			const faces = [
+				{ idx: [0, 1, 5, 4], col: sideBCol },
+				{ idx: [3, 2, 6, 7], col: sideACol },
+				{ idx: [0, 3, 7, 4], col: sideBCol },
+				{ idx: [1, 2, 6, 5], col: sideACol },
+				{ idx: [4, 5, 6, 7], col: topCol },
+			].map((f) => ({
+				...f,
+				z: (pts[f.idx[0]].sz + pts[f.idx[1]].sz + pts[f.idx[2]].sz + pts[f.idx[3]].sz) * 0.25,
+			}));
+			faces.sort((a, b) => a.z - b.z);
+
+			for (const f of faces) {
+				ctx.beginPath();
+				ctx.moveTo(pts[f.idx[0]].sx, pts[f.idx[0]].sy);
+				ctx.lineTo(pts[f.idx[1]].sx, pts[f.idx[1]].sy);
+				ctx.lineTo(pts[f.idx[2]].sx, pts[f.idx[2]].sy);
+				ctx.lineTo(pts[f.idx[3]].sx, pts[f.idx[3]].sy);
+				ctx.closePath();
+				ctx.fillStyle = f.col;
+				ctx.fill();
+				ctx.strokeStyle = strokeCol;
+				ctx.lineWidth = 0.95;
+				ctx.stroke();
+			}
+		};
+
+		const drawOctahedron3D = (
+			cx: number,
+			cy: number,
+			cz: number,
+			r: number,
+			spin: number,
+			fillCol: string,
+			strokeCol: string,
+		) => {
+			const top = project3D(cx, cy + r * 1.15, cz);
+			const bot = project3D(cx, cy - r * 1.15, cz);
+			const ring = [0, 1, 2, 3].map((k) => {
+				const a = spin + (k * Math.PI) / 2;
+				return project3D(cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r);
+			});
+			const tris: Array<{ pts: [typeof top, typeof top, typeof top]; z: number; upper: boolean }> = [];
+			for (let k = 0; k < 4; k++) {
+				const a = ring[k];
+				const b = ring[(k + 1) % 4];
+				tris.push({ pts: [top, a, b], z: (top.sz + a.sz + b.sz) / 3, upper: true });
+				tris.push({ pts: [bot, a, b], z: (bot.sz + a.sz + b.sz) / 3, upper: false });
+			}
+			tris.sort((u, v) => u.z - v.z);
+			for (const tri of tris) {
+				ctx.beginPath();
+				ctx.moveTo(tri.pts[0].sx, tri.pts[0].sy);
+				ctx.lineTo(tri.pts[1].sx, tri.pts[1].sy);
+				ctx.lineTo(tri.pts[2].sx, tri.pts[2].sy);
+				ctx.closePath();
+				ctx.fillStyle = tri.upper ? fillCol : 'rgba(18, 18, 16, 0.76)';
+				ctx.fill();
+				ctx.strokeStyle = strokeCol;
+				ctx.lineWidth = 1.05;
+				ctx.stroke();
+			}
+		};
+
+		const drawSegmentedRing3D = (
+			x: number,
+			y: number,
+			z: number,
+			r: number,
+			spin: number,
+			color: string,
+			dash = false,
+			shock = 0,
+			lineW = 1.25,
+		) => {
+			ctx.save();
+			ctx.strokeStyle = color;
+			ctx.lineWidth = lineW;
+			if (dash) ctx.setLineDash([6, 4]);
+			ctx.beginPath();
+			for (let i = 0; i <= 32; i++) {
+				const a = spin + (i / 32) * Math.PI * 2;
+				const p = project3D(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
+				if (i === 0) ctx.moveTo(p.sx, p.sy);
+				else ctx.lineTo(p.sx, p.sy);
+			}
+			ctx.stroke();
+
+			if (shock > 0) {
+				const sr = r * (1.0 + shock * 0.8);
+				ctx.setLineDash([]);
+				ctx.globalAlpha = Math.max(0, 1 - shock) * 0.75;
+				ctx.lineWidth = 1.65;
+				ctx.beginPath();
+				for (let i = 0; i <= 28; i++) {
+					const a = (i / 28) * Math.PI * 2;
+					const p = project3D(x + Math.cos(a) * sr, y, z + Math.sin(a) * sr);
+					if (i === 0) ctx.moveTo(p.sx, p.sy);
+					else ctx.lineTo(p.sx, p.sy);
+				}
+				ctx.stroke();
+			}
+			ctx.restore();
+		};
+
+		// Hexagonal stacked database drum in 3D
+		const drawHexDrum3D = (
+			cx: number,
+			y0: number,
+			cz: number,
+			r: number,
+			h: number,
+			topCol: string,
+			sideCol: string,
+			strokeCol: string,
+		) => {
+			const segs = 6;
+			const bot = Array.from({ length: segs }, (_, i) => {
+				const a = (i / segs) * Math.PI * 2 + Math.PI / 6;
+				return project3D(cx + Math.cos(a) * r, y0, cz + Math.sin(a) * r);
+			});
+			const top = Array.from({ length: segs }, (_, i) => {
+				const a = (i / segs) * Math.PI * 2 + Math.PI / 6;
+				return project3D(cx + Math.cos(a) * r, y0 + h, cz + Math.sin(a) * r);
+			});
+			const sides = Array.from({ length: segs }, (_, i) => {
+				const j = (i + 1) % segs;
+				return {
+					pts: [bot[i], bot[j], top[j], top[i]],
+					z: (bot[i].sz + bot[j].sz + top[j].sz + top[i].sz) * 0.25,
+				};
+			}).sort((a, b) => a.z - b.z);
+
+			for (const s of sides) {
+				ctx.beginPath();
+				ctx.moveTo(s.pts[0].sx, s.pts[0].sy);
+				ctx.lineTo(s.pts[1].sx, s.pts[1].sy);
+				ctx.lineTo(s.pts[2].sx, s.pts[2].sy);
+				ctx.lineTo(s.pts[3].sx, s.pts[3].sy);
+				ctx.closePath();
+				ctx.fillStyle = sideCol;
+				ctx.fill();
+				ctx.strokeStyle = strokeCol;
+				ctx.lineWidth = 0.9;
+				ctx.stroke();
+			}
+			ctx.beginPath();
+			top.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy)));
+			ctx.closePath();
+			ctx.fillStyle = topCol;
+			ctx.fill();
+			ctx.strokeStyle = strokeCol;
+			ctx.lineWidth = 1.05;
+			ctx.stroke();
+		};
+
+		// Custom floor & architectural stage cues unique to each CVE topology!
+		const drawTopologyStage = (
+			ch: CveChain,
+			yFloor: number,
+			now: number,
+			pal: { acc: string; accRgb: string; ink: string; sec: string },
+		) => {
+			ctx.save();
+			// Deep optical chamber sub-floor concentric rings (gives strong recessed Endfield depth!)
+			drawSegmentedRing3D(0, yFloor - 0.22, 0, 1.92, now * 0.00018, 'rgba(255, 255, 255, 0.06)', true, 0, 0.9);
+			drawSegmentedRing3D(0, yFloor - 0.1, 0, 1.48, -now * 0.00024, `rgba(${pal.accRgb}, 0.13)`, true, 0, 1.0);
+			drawSegmentedRing3D(0, yFloor + 0.01, 0, 0.72, now * 0.00035, 'rgba(255, 255, 255, 0.08)', false, 0, 0.85);
+
+			// Perspective floor grid (fades crisply inside circular viewport)
+			ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+			ctx.lineWidth = 0.8;
+			for (let gx = -1.65; gx <= 1.66; gx += 0.33) {
+				drawLine3D(gx, yFloor, -1.02, gx, yFloor, 1.02);
+			}
+			for (let gz = -1.02; gz <= 1.03; gz += 0.34) {
+				drawLine3D(-1.65, yFloor, gz, 1.65, yFloor, gz);
+			}
+
+			// Tactical perimeter brackets (sharp Endfield corner L-marks instead of heavy full box)
+			ctx.strokeStyle = `rgba(${pal.accRgb}, 0.42)`;
+			ctx.lineWidth = 1.4;
+			const corners: Array<[number, number, number, number]> = [
+				[-1.65, -1.02, 1, 1],
+				[1.65, -1.02, -1, 1],
+				[1.65, 1.02, -1, -1],
+				[-1.65, 1.02, 1, -1],
+			];
+			for (const [cx, cz, dx, dz] of corners) {
+				drawLine3D(cx, yFloor, cz, cx + dx * 0.28, yFloor, cz);
+				drawLine3D(cx, yFloor, cz, cx, yFloor, cz + dz * 0.24);
+			}
+
+			// Architecture-specific 3D stage structures!
+			if (ch.floor === 'staircase') {
+				// 4 rising holographic privilege-elevation risers under the LPE staircase
+				ch.nodes.forEach((nd, i) => {
+					const h = Math.max(0.04, nd.y);
+					if (i > 0) {
+						drawBox3D(
+							nd.x,
+							yFloor,
+							nd.z,
+							0.52,
+							h,
+							0.44,
+							`rgba(${pal.accRgb}, ${(0.08 + i * 0.04).toFixed(2)})`,
+							'rgba(22, 26, 32, 0.65)',
+							'rgba(12, 15, 20, 0.72)',
+							`rgba(${pal.accRgb}, ${(0.22 + i * 0.14).toFixed(2)})`,
+						);
+					}
+				});
+			} else if (ch.floor === 'jail') {
+				// Outer sandbox perimeter boundary lines on floor separating INSIDE CAGE vs OUTSIDE HOST FS
+				ctx.strokeStyle = 'rgba(255, 77, 90, 0.48)';
+				ctx.setLineDash([5, 4]);
+				ctx.lineWidth = 1.3;
+				drawLine3D(0.76, yFloor + 0.02, -0.95, 0.76, yFloor + 0.02, 0.95);
+				ctx.setLineDash([]);
+			} else if (ch.floor === 'detour') {
+				// Center horizontal policy divider splitting upper [SKIPPED 2FA] lane from lower [BYPASS DETOUR] lane
+				ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+				ctx.setLineDash([4, 5]);
+				ctx.lineWidth = 1.1;
+				drawLine3D(-1.05, yFloor + 0.02, 0.0, 0.55, yFloor + 0.02, 0.0);
+				ctx.setLineDash([]);
+			} else if (ch.floor === 'fanout') {
+				// Concentric target-sector arc behind the 3 customer orders
+				ctx.strokeStyle = 'rgba(255, 58, 72, 0.32)';
+				ctx.lineWidth = 1.2;
+				ctx.beginPath();
+				for (let i = -14; i <= 14; i++) {
+					const a = (i / 14) * 0.92;
+					const p = project3D(-0.34 + Math.cos(a) * 1.62, yFloor + 0.01, Math.sin(a) * 1.12);
+					if (i === -14) ctx.moveTo(p.sx, p.sy);
+					else ctx.lineTo(p.sx, p.sy);
+				}
+				ctx.stroke();
+			} else if (ch.floor === 'hub') {
+				// Radial spoke rings centered on /fasttoggle/* hub
+				drawSegmentedRing3D(-0.28, yFloor + 0.02, 0, 0.92, -now * 0.0005, `rgba(${pal.accRgb}, 0.34)`, true, 0, 1.1);
+			} else if (ch.floor === 'triangle') {
+				// Crisp triangular CSRF relay outline on floor
+				const t0 = project3D(-1.2, yFloor + 0.01, 0.56);
+				const t1 = project3D(-0.04, yFloor + 0.01, -0.68);
+				const t2 = project3D(1.2, yFloor + 0.01, 0.56);
+				ctx.fillStyle = 'rgba(34, 211, 238, 0.05)';
+				ctx.strokeStyle = 'rgba(34, 211, 238, 0.26)';
+				ctx.lineWidth = 1.05;
+				ctx.beginPath();
+				ctx.moveTo(t0.sx, t0.sy);
+				ctx.lineTo(t1.sx, t1.sy);
+				ctx.lineTo(t2.sx, t2.sy);
+				ctx.closePath();
+				ctx.fill();
+				ctx.stroke();
+			} else if (ch.floor === 'boomerang') {
+				// Elliptical return-loop track on floor
+				ctx.strokeStyle = `rgba(${pal.accRgb}, 0.25)`;
+				ctx.setLineDash([5, 5]);
+				ctx.lineWidth = 1.1;
+				ctx.beginPath();
+				for (let i = 0; i <= 36; i++) {
+					const a = (i / 36) * Math.PI * 2;
+					const p = project3D(-0.3 + Math.cos(a) * 1.05, yFloor + 0.01, Math.sin(a) * 0.62);
+					if (i === 0) ctx.moveTo(p.sx, p.sy);
+					else ctx.lineTo(p.sx, p.sy);
+				}
+				ctx.stroke();
+				ctx.setLineDash([]);
+			} else if (ch.floor === 'wireless') {
+				// Pulsing RF wave ripples emanating from Rogue Wi-Fi AP across the air gap
+				for (let w = 0; w < 3; w++) {
+					const phase = ((now * 0.00045 + w / 3) % 1);
+					const rr = 0.28 + phase * 1.25;
+					ctx.strokeStyle = `rgba(34, 211, 238, ${((1 - phase) * 0.55).toFixed(2)})`;
+					ctx.lineWidth = 1.3;
+					ctx.beginPath();
+					for (let i = -10; i <= 10; i++) {
+						const a = (i / 10) * 0.95;
+						const p = project3D(-1.32 + Math.cos(a) * rr, yFloor + 0.04, 0.12 + Math.sin(a) * rr * 0.72);
+						if (i === -10) ctx.moveTo(p.sx, p.sy);
+						else ctx.lineTo(p.sx, p.sy);
+					}
+					ctx.stroke();
+				}
+			}
+
+			// Rising holographic data motes
+			for (const m of motes) {
+				const pLife = (m.phase + now * 0.00022 * m.spd) % 1;
+				const mp = project3D(m.x, yFloor + pLife * 1.05, m.z);
+				const alpha = Math.sin(pLife * Math.PI) * 0.42;
+				ctx.fillStyle = `rgba(${pal.accRgb}, ${alpha.toFixed(2)})`;
+				ctx.fillRect(mp.sx, mp.sy, 1.8, 1.8);
+			}
+			ctx.restore();
+		};
+
+		const drawEntityModel = (
+			node: TopoNode,
+			yFloor: number,
+			isSel: boolean,
+			now: number,
+			waveShock: number,
+			pal: { acc: string; accRgb: string; ink: string; sec: string },
+		) => {
+			const baseY = yFloor + node.y;
+			const strokeHi = isSel ? '#ffffff' : undefined;
+			const spin = now * 0.0014;
+
+			// Vertical hologram tether line if node floats above the floor
+			if (node.y > 0.06) {
+				ctx.save();
+				ctx.strokeStyle = `rgba(${pal.accRgb}, 0.34)`;
+				ctx.setLineDash([3, 3]);
+				ctx.lineWidth = 1.0;
+				drawLine3D(node.x, yFloor, node.z, node.x, baseY, node.z);
+				ctx.restore();
+			}
+
+			if (node.kind === 'attacker') {
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.34, -spin, 'rgba(255, 58, 72, 0.92)', true, waveShock);
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.23, spin * 1.4, 'rgba(255, 110, 120, 0.5)', false, 0);
+				drawBox3D(node.x, baseY + 0.02, node.z, 0.38, 0.065, 0.28, '#5c141a', '#3c0d11', '#26080b', strokeHi ?? '#ff4d5a');
+				drawBox3D(node.x, baseY + 0.085, node.z - 0.09, 0.34, 0.27, 0.05, '#ff2a3c', '#9c1420', '#5e0a12', strokeHi ?? '#ff7a84');
+				drawBox3D(node.x + 0.2, baseY + 0.085, node.z + 0.03, 0.055, 0.2, 0.16, '#ff4d5a', '#7c111a', '#4a090e', strokeHi ?? '#ff8a92');
+
+				const scr = project3D(node.x, baseY + 0.22, node.z - 0.05);
+				ctx.save();
+				ctx.fillStyle = '#fff0f2';
+				ctx.font = '700 9.5px monospace';
+				ctx.textAlign = 'center';
+				ctx.textBaseline = 'middle';
+				ctx.fillText('>_', scr.sx, scr.sy);
+				ctx.restore();
+				return { topY: baseY + 0.44, accent: '#ff3b4a' };
+			}
+
+			if (node.kind === 'container') {
+				// 3D Barred Wireframe Sandbox Cage with spinning inner core and red breach crack!
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.38, -spin, '#ff5c6a', true, waveShock);
+				const hw = 0.24;
+				const hd = 0.24;
+				const chH = 0.54;
+				// Floor & roof frames of jail cage
+				drawBox3D(node.x, baseY + 0.01, node.z, hw * 2, 0.04, hd * 2, '#1a2f3a', '#102029', '#09141a', strokeHi ?? '#22d3ee');
+				// Inner spinning Path.Combine() cube trapped inside cage
+				drawOctahedron3D(node.x, baseY + 0.26, node.z, 0.12, spin * 1.8, 'rgba(255, 183, 3, 0.62)', '#ffe066');
+				// Vertical prison bars around 4 sides (with right-front bars BROKEN open!)
+				ctx.save();
+				ctx.strokeStyle = strokeHi ?? 'rgba(34, 211, 238, 0.85)';
+				ctx.lineWidth = 1.25;
+				const barOffsets: Array<[number, number, boolean]> = [
+					[-hw, -hd, false],
+					[0, -hd, false],
+					[hw, -hd, false],
+					[-hw, 0, false],
+					[-hw, hd, false],
+					[0, hd, false],
+					[hw, hd, true], // broken corner bar
+				];
+				for (const [bx, bz, broken] of barOffsets) {
+					if (broken) {
+						ctx.strokeStyle = '#ff3b4a';
+						drawLine3D(node.x + bx, baseY + 0.05, node.z + bz, node.x + bx + 0.07, baseY + 0.22, node.z + bz + 0.06);
+						drawLine3D(node.x + bx, baseY + chH, node.z + bz, node.x + bx + 0.06, baseY + 0.4, node.z + bz + 0.05);
+						ctx.strokeStyle = strokeHi ?? 'rgba(34, 211, 238, 0.85)';
+					} else {
+						drawLine3D(node.x + bx, baseY + 0.05, node.z + bz, node.x + bx, baseY + chH, node.z + bz);
+					}
+				}
+				// Top cage rim
+				const r0 = project3D(node.x - hw, baseY + chH, node.z - hd);
+				const r1 = project3D(node.x + hw, baseY + chH, node.z - hd);
+				const r2 = project3D(node.x + hw, baseY + chH, node.z + hd);
+				const r3 = project3D(node.x - hw, baseY + chH, node.z + hd);
+				ctx.beginPath();
+				ctx.moveTo(r0.sx, r0.sy);
+				ctx.lineTo(r1.sx, r1.sy);
+				ctx.lineTo(r2.sx, r2.sy);
+				ctx.lineTo(r3.sx, r3.sy);
+				ctx.closePath();
+				ctx.stroke();
+				ctx.restore();
+				return { topY: baseY + 0.62, accent: '#22d3ee' };
+			}
+
+			if (node.kind === 'blocked') {
+				// Dimmed Locked Security Monolith with bold red [X] SKIPPED / IGNORED cross
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.3, 0, 'rgba(148, 163, 184, 0.35)', true, 0);
+				drawBox3D(node.x, baseY + 0.02, node.z, 0.36, 0.44, 0.14, '#292e36', '#1b1f26', '#111419', strokeHi ?? '#64748b');
+				// Glowing red X across the skipped monolith
+				ctx.save();
+				ctx.strokeStyle = '#ff3b4a';
+				ctx.lineWidth = 2.4;
+				drawLine3D(node.x - 0.14, baseY + 0.12, node.z + 0.08, node.x + 0.14, baseY + 0.38, node.z + 0.08);
+				drawLine3D(node.x + 0.14, baseY + 0.12, node.z + 0.08, node.x - 0.14, baseY + 0.38, node.z + 0.08);
+				ctx.restore();
+				return { topY: baseY + 0.54, accent: '#94a3b8' };
+			}
+
+			if (node.kind === 'browser') {
+				// 3D Victim Browser Display + Floating Glowing Session Cookie Token
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.34, spin, 'rgba(56, 189, 248, 0.8)', true, waveShock);
+				drawBox3D(node.x, baseY + 0.02, node.z, 0.2, 0.04, 0.18, '#26323e', '#1a232c', '#10161c', strokeHi ?? '#38bdf8');
+				drawBox3D(node.x, baseY + 0.06, node.z, 0.06, 0.12, 0.06, '#334155', '#1e293b', '#0f172a', '#64748b');
+				drawBox3D(node.x, baseY + 0.16, node.z, 0.44, 0.28, 0.06, '#0ea5e9', '#0369a1', '#0c4a6e', strokeHi ?? '#7dd3fc');
+				// Orbiting golden session cookie chip
+				const ca = now * 0.0028;
+				const cp = project3D(node.x + Math.cos(ca) * 0.28, baseY + 0.32, node.z + Math.sin(ca) * 0.22);
+				ctx.save();
+				ctx.fillStyle = pal.acc;
+				ctx.strokeStyle = '#ffffff';
+				ctx.lineWidth = 1.1;
+				ctx.beginPath();
+				ctx.arc(cp.sx, cp.sy, 4.5, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.stroke();
+				ctx.restore();
+				return { topY: baseY + 0.52, accent: '#38bdf8' };
+			}
+
+			if (node.kind === 'wireless') {
+				// 3D Rogue Wi-Fi AP Tower with dual antennas + glowing emitter tip
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.35, -spin * 1.2, '#ff3b4a', true, waveShock);
+				drawBox3D(node.x, baseY + 0.02, node.z, 0.34, 0.11, 0.26, '#5c141a', '#3b0d11', '#24080a', strokeHi ?? '#ff4d5a');
+				// Tall tapered RF mast
+				ctx.save();
+				ctx.strokeStyle = strokeHi ?? '#ff7a84';
+				ctx.lineWidth = 2.0;
+				drawLine3D(node.x, baseY + 0.13, node.z, node.x, baseY + 0.54, node.z);
+				drawLine3D(node.x - 0.11, baseY + 0.13, node.z, node.x, baseY + 0.38, node.z);
+				drawLine3D(node.x + 0.11, baseY + 0.13, node.z, node.x, baseY + 0.38, node.z);
+				// Emitter beacon pulse at tip
+				const tip = project3D(node.x, baseY + 0.56, node.z);
+				const pulseR = 4 + ((now * 0.008) % 6);
+				ctx.strokeStyle = 'rgba(255, 59, 74, 0.72)';
+				ctx.lineWidth = 1.3;
+				ctx.beginPath();
+				ctx.arc(tip.sx, tip.sy, pulseR, 0, Math.PI * 2);
+				ctx.stroke();
+				ctx.fillStyle = '#ffffff';
+				ctx.beginPath();
+				ctx.arc(tip.sx, tip.sy, 3, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.restore();
+				return { topY: baseY + 0.64, accent: '#ff3b4a' };
+			}
+
+			if (node.kind === 'db') {
+				// 3D Stacked Hexagonal Database / Vault Cylinders
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.3, spin, `rgba(${pal.accRgb}, 0.72)`, true, waveShock);
+				for (let k = 0; k < 3; k++) {
+					const dy = baseY + 0.02 + k * 0.13;
+					drawHexDrum3D(
+						node.x,
+						dy,
+						node.z,
+						0.2,
+						0.1,
+						k === 2 ? `rgba(${pal.accRgb}, 0.45)` : '#263038',
+						k === 2 ? 'rgba(30, 36, 44, 0.92)' : '#171d24',
+						strokeHi ?? (k === 2 ? pal.acc : '#788490'),
+					);
+				}
+				return { topY: baseY + 0.48, accent: pal.acc };
+			}
+
+			if (node.kind === 'gateway') {
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.31, spin, isSel ? pal.acc : 'rgba(34, 211, 238, 0.72)', true, waveShock);
+				drawBox3D(node.x, baseY + 0.02, node.z, 0.36, 0.12, 0.26, '#173e52', '#102c3b', '#0a1d28', strokeHi ?? '#22d3ee');
+				const s0 = project3D(node.x - 0.17, baseY + 0.14, node.z);
+				const s1 = project3D(node.x + 0.17, baseY + 0.14, node.z);
+				const s2 = project3D(node.x + 0.17, baseY + 0.44, node.z);
+				const s3 = project3D(node.x - 0.17, baseY + 0.44, node.z);
+				ctx.save();
+				ctx.fillStyle = 'rgba(34, 211, 238, 0.16)';
+				ctx.strokeStyle = strokeHi ?? 'rgba(34, 211, 238, 0.9)';
+				ctx.lineWidth = 1.15;
+				ctx.beginPath();
+				ctx.moveTo(s0.sx, s0.sy);
+				ctx.lineTo(s1.sx, s1.sy);
+				ctx.lineTo(s2.sx, s2.sy);
+				ctx.lineTo(s3.sx, s3.sy);
+				ctx.closePath();
+				ctx.fill();
+				ctx.stroke();
+
+				// Breach crack lightning through shield
+				const cr0 = project3D(node.x - 0.04, baseY + 0.42, node.z);
+				const cr1 = project3D(node.x + 0.04, baseY + 0.31, node.z);
+				const cr2 = project3D(node.x - 0.03, baseY + 0.24, node.z);
+				const cr3 = project3D(node.x + 0.04, baseY + 0.15, node.z);
+				ctx.strokeStyle = '#ff4d5a';
+				ctx.lineWidth = 1.7;
+				ctx.beginPath();
+				ctx.moveTo(cr0.sx, cr0.sy);
+				ctx.lineTo(cr1.sx, cr1.sy);
+				ctx.lineTo(cr2.sx, cr2.sy);
+				ctx.lineTo(cr3.sx, cr3.sy);
+				ctx.stroke();
+				ctx.restore();
+				return { topY: baseY + 0.5, accent: '#22d3ee' };
+			}
+
+			if (node.kind === 'service') {
+				drawSegmentedRing3D(node.x, baseY, node.z, 0.31, -spin * 1.1, isSel ? pal.acc : 'rgba(255, 183, 3, 0.78)', true, waveShock);
+				drawBox3D(node.x, baseY + 0.02, node.z, 0.34, 0.1, 0.34, '#4d3a0c', '#332607', '#201804', strokeHi ?? '#ffb703');
+				const bob = Math.sin(now * 0.0032) * 0.032;
+				drawSegmentedRing3D(node.x, baseY + 0.3 + bob, node.z, 0.21, spin * 2, 'rgba(255, 214, 10, 0.65)', true, 0);
+				drawOctahedron3D(node.x, baseY + 0.31 + bob, node.z, 0.145, spin * 1.7, 'rgba(255, 183, 3, 0.55)', strokeHi ?? '#ffe066');
+				return { topY: baseY + 0.52, accent: '#ffb703' };
+			}
+
+			// VICTIM / SERVER: Tall 4-Blade 3D Rack Tower + Blinking LEDs + Spinning Crown
+			drawSegmentedRing3D(node.x, baseY, node.z, 0.38, spin * 0.8, `rgba(${pal.accRgb}, 0.95)`, true, waveShock);
+			drawSegmentedRing3D(node.x, baseY, node.z, 0.27, -spin * 1.2, 'rgba(255, 255, 255, 0.36)', false, 0);
+			for (let blade = 0; blade < 4; blade++) {
+				const by = baseY + 0.02 + blade * 0.14;
+				const isTop = blade === 3;
+				drawBox3D(
+					node.x,
+					by,
+					node.z,
+					0.36,
+					0.115,
+					0.32,
+					isTop ? `rgba(${pal.accRgb}, 0.42)` : '#2a3038',
+					isTop ? `rgba(${pal.accRgb}, 0.28)` : '#1c2127',
+					'#101318',
+					strokeHi ?? (isTop ? pal.acc : '#94a0a8'),
+				);
+				const blink = (Math.floor(now / 260) + blade) % 3 === 0;
+				const ledA = project3D(node.x - 0.1, by + 0.058, node.z + 0.17);
+				ctx.fillStyle = isTop ? '#ff2a3c' : blink ? pal.acc : '#38bdf8';
+				ctx.beginPath();
+				ctx.arc(ledA.sx, ledA.sy, 1.9, 0, Math.PI * 2);
+				ctx.fill();
+			}
+			const crownBob = Math.sin(now * 0.004) * 0.028;
+			drawOctahedron3D(node.x, baseY + 0.7 + crownBob, node.z, 0.088, -spin * 2.2, `rgba(${pal.accRgb}, 0.72)`, '#ffffff');
+			return { topY: baseY + 0.84, accent: pal.acc };
+		};
+
+		const render = (now: number) => {
+			if (!active || !raf) return;
+			const ch = CHAINS[chainIdx];
+			const pal = PAL_COLORS[document.documentElement.dataset.palette || 'default'] ?? PAL_COLORS.default;
+
+			if (!dragging) {
+				if (!paused) rotY += 0.0018;
+				rotY += velY;
+				rotX = Math.max(0.16, Math.min(0.95, rotX + velX));
+				velY *= 0.92;
+				velX *= 0.92;
+			}
+			zoom += (targetZoom - zoom) * 0.14;
+
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.clearRect(0, 0, viewW, viewH);
+
+			const yFloor = -0.34;
+			drawTopologyStage(ch, yFloor, now, pal);
+
+			// Active pulse wave traveling across non-blocked edges
+			const liveEdges = ch.edges.filter((e) => e.style !== 'blocked');
+			const cycle = (now * 0.00032) % 1;
+			const segFloat = cycle * Math.max(1, liveEdges.length);
+			const activeLiveIdx = Math.floor(segFloat);
+			const segT = segFloat - activeLiveIdx;
+			let liveCursor = -1;
+
+			// Render all directed edges (attack, bypass, escalate, blocked, boomerang return, wireless RF)
+			for (let i = 0; i < ch.edges.length; i++) {
+				const edge = ch.edges[i];
+				const a = ch.nodes[edge.from];
+				const b = ch.nodes[edge.to];
+				const isBlocked = edge.style === 'blocked';
+				if (!isBlocked) liveCursor++;
+				const isHot = !isBlocked && liveCursor === activeLiveIdx;
+
+				const pA = project3D(a.x, yFloor + a.y + 0.22, a.z);
+				const midY = Math.max(a.y, b.y) + (edge.arcY ?? 0.48);
+				const midZ = (a.z + b.z) * 0.5 + (edge.bendZ ?? 0);
+				const pMid = project3D((a.x + b.x) * 0.5, yFloor + midY, midZ);
+				const pB = project3D(b.x, yFloor + b.y + 0.24, b.z);
+
+				const beamCol =
+					edge.style === 'blocked'
+						? 'rgba(148, 163, 184, 0.45)'
+						: edge.style === 'attack'
+							? '#ff3b4a'
+							: edge.style === 'bypass' || edge.style === 'wireless'
+								? '#22d3ee'
+								: edge.style === 'return'
+									? '#ff5c93'
+									: pal.acc;
+
+				ctx.save();
+				if (!isBlocked) {
+					ctx.strokeStyle =
+						edge.style === 'attack'
+							? 'rgba(255, 42, 60, 0.22)'
+							: edge.style === 'return'
+								? 'rgba(255, 92, 147, 0.26)'
+								: edge.style === 'bypass' || edge.style === 'wireless'
+									? 'rgba(34, 211, 238, 0.22)'
+									: `rgba(${pal.accRgb}, 0.22)`;
+					ctx.lineWidth = isHot ? 6.2 : 3.6;
+					ctx.beginPath();
+					ctx.moveTo(pA.sx, pA.sy);
+					ctx.quadraticCurveTo(pMid.sx, pMid.sy, pB.sx, pB.sy);
+					ctx.stroke();
+				}
+
+				ctx.strokeStyle = beamCol;
+				ctx.lineWidth = isBlocked ? 1.15 : isHot ? 2.1 : 1.35;
+				ctx.setLineDash(isBlocked ? [4, 5] : edge.style === 'wireless' ? [3, 3] : [6, 4]);
+				if (!isBlocked) ctx.lineDashOffset = -(now * 0.034);
+				ctx.beginPath();
+				ctx.moveTo(pA.sx, pA.sy);
+				ctx.quadraticCurveTo(pMid.sx, pMid.sy, pB.sx, pB.sy);
+				ctx.stroke();
+				ctx.setLineDash([]);
+
+				// Directional arrowhead (or blocked X-stop)
+				const tArr = 0.84;
+				const qx = (1 - tArr) * (1 - tArr) * pA.sx + 2 * (1 - tArr) * tArr * pMid.sx + tArr * tArr * pB.sx;
+				const qy = (1 - tArr) * (1 - tArr) * pA.sy + 2 * (1 - tArr) * tArr * pMid.sy + tArr * tArr * pB.sy;
+				const tx = 2 * (1 - tArr) * (pMid.sx - pA.sx) + 2 * tArr * (pB.sx - pMid.sx);
+				const ty = 2 * (1 - tArr) * (pMid.sy - pA.sy) + 2 * tArr * (pB.sy - pMid.sy);
+				const ang = Math.atan2(ty, tx);
+
+				if (isBlocked) {
+					ctx.strokeStyle = '#ff3b4a';
+					ctx.lineWidth = 1.6;
+					ctx.beginPath();
+					ctx.moveTo(qx - 4, qy - 4);
+					ctx.lineTo(qx + 4, qy + 4);
+					ctx.moveTo(qx + 4, qy - 4);
+					ctx.lineTo(qx - 4, qy + 4);
+					ctx.stroke();
+				} else {
+					ctx.fillStyle = beamCol;
+					ctx.beginPath();
+					ctx.moveTo(qx + Math.cos(ang) * 6.5, qy + Math.sin(ang) * 6.5);
+					ctx.lineTo(qx + Math.cos(ang + 2.5) * 5.5, qy + Math.sin(ang + 2.5) * 5.5);
+					ctx.lineTo(qx + Math.cos(ang - 2.5) * 5.5, qy + Math.sin(ang - 2.5) * 5.5);
+					ctx.closePath();
+					ctx.fill();
+
+					// Comet payload packet
+					const pktT = isHot ? segT : (now * 0.0005 + i * 0.27) % 1;
+					for (let tail = 4; tail >= 0; tail--) {
+						const tt = Math.max(0, pktT - tail * 0.032);
+						const px = (1 - tt) * (1 - tt) * pA.sx + 2 * (1 - tt) * tt * pMid.sx + tt * tt * pB.sx;
+						const py = (1 - tt) * (1 - tt) * pA.sy + 2 * (1 - tt) * tt * pMid.sy + tt * tt * pB.sy;
+						ctx.fillStyle = tail === 0 ? '#ffffff' : beamCol;
+						ctx.globalAlpha = (1 - tail * 0.2) * (isHot ? 1 : 0.72);
+						ctx.beginPath();
+						ctx.arc(px, py, tail === 0 ? (isHot ? 3.6 : 2.6) : 2.0 - tail * 0.28, 0, Math.PI * 2);
+						ctx.fill();
+					}
+				}
+				ctx.restore();
+
+				if (edge.label) {
+					ctx.save();
+					ctx.font = '700 8px monospace';
+					const tw = ctx.measureText(edge.label).width;
+					const bx = pMid.sx - tw * 0.5 - 4.5;
+					const by = pMid.sy - 7.5;
+					ctx.fillStyle = isBlocked ? 'rgba(18, 20, 24, 0.88)' : 'rgba(10, 12, 16, 0.92)';
+					ctx.strokeStyle = isBlocked ? 'rgba(148, 163, 184, 0.45)' : isHot ? beamCol : 'rgba(255,255,255,0.22)';
+					ctx.lineWidth = 0.85;
+					ctx.fillRect(bx, by, tw + 9, 12.5);
+					ctx.strokeRect(bx, by, tw + 9, 12.5);
+					ctx.fillStyle = isBlocked ? '#cbd5e1' : isHot ? '#ffffff' : beamCol;
+					ctx.textAlign = 'center';
+					ctx.textBaseline = 'middle';
+					ctx.fillText(edge.label, pMid.sx, by + 6.4);
+					ctx.restore();
+				}
+			}
+
+			// Painter-sort all 3D entities back-to-front by camera Z depth
+			const order = ch.nodes
+				.map((node, idx) => ({ node, idx, p: project3D(node.x, yFloor + node.y + 0.15, node.z) }))
+				.sort((u, v) => u.p.sz - v.p.sz);
+
+			hitTargets = [];
+			for (const item of order) {
+				const { node, idx } = item;
+				const isSel = idx === selectedNode;
+				const activeEdge = liveEdges[activeLiveIdx];
+				const shock =
+					activeEdge && activeEdge.to === idx && segT > 0.72
+						? (segT - 0.72) / 0.28
+						: isSel
+							? (now * 0.0007) % 1
+							: 0;
+
+				const { topY, accent } = drawEntityModel(node, yFloor, isSel, now, shock, pal);
+				const centerP = project3D(node.x, yFloor + node.y + 0.22, node.z);
+				hitTargets.push({ idx, sx: centerP.sx, sy: centerP.sy, r: 32 });
+
+				// Crisp 2-tier Endfield label plate above each 3D building
+				const topP = project3D(node.x, topY, node.z);
+				const ly = topP.sy - 8;
+				ctx.save();
+				ctx.font = '700 7.2px monospace';
+				const rw = ctx.measureText(node.tag).width;
+				ctx.font = '700 8.8px monospace';
+				const nw = ctx.measureText(node.label).width;
+				const boxW = Math.max(rw, nw) + 12;
+				const bx = topP.sx - boxW * 0.5;
+				const by = ly - 23;
+
+				const isAtk = node.kind === 'attacker' || node.kind === 'wireless';
+				const isSrv = node.kind === 'server';
+				ctx.fillStyle = isAtk ? '#d92638' : isSrv ? pal.acc : '#161b22';
+				ctx.fillRect(bx, by, boxW, 11);
+				ctx.fillStyle = isSrv ? pal.ink : isAtk ? '#ffffff' : accent;
+				ctx.font = '700 7.2px monospace';
+				ctx.textAlign = 'center';
+				ctx.textBaseline = 'middle';
+				ctx.fillText(node.tag, topP.sx, by + 5.7);
+
+				ctx.fillStyle = isSel ? pal.acc : 'rgba(10, 12, 15, 0.94)';
+				ctx.fillRect(bx, by + 11, boxW, 13);
+				ctx.strokeStyle = isSel ? '#ffffff' : accent;
+				ctx.lineWidth = isSel ? 1.45 : 0.95;
+				ctx.strokeRect(bx, by, boxW, 24);
+
+				ctx.fillStyle = isSel ? pal.ink : '#f4f5f0';
+				ctx.font = '700 8.6px monospace';
+				ctx.fillText(node.label, topP.sx, by + 17.8);
+				ctx.restore();
+			}
+
+			raf = requestAnimationFrame(render);
+		};
+
+		const startLoop = () => {
+			if (raf) return;
+			active = true;
+			resize();
+			raf = requestAnimationFrame(render);
+		};
+		const stopLoop = () => {
+			active = false;
+			if (raf) cancelAnimationFrame(raf);
+			raf = 0;
+		};
+
+		const hitNode = (sx: number, sy: number) => {
+			let best = -1;
+			let bestD = 34;
+			for (const t of hitTargets) {
+				const d = Math.hypot(t.sx - sx, t.sy - sy);
+				if (d < bestD) {
+					bestD = d;
+					best = t.idx;
+				}
+			}
+			return best;
+		};
+
+		stage.addEventListener('pointerdown', (e) => {
+			dragging = true;
+			movedDist = 0;
+			lx = e.clientX;
+			ly = e.clientY;
+			velY = 0;
+			velX = 0;
+			stage.classList.add('is-dragging');
+			stage.setPointerCapture?.(e.pointerId);
+		});
+		stage.addEventListener('pointermove', (e) => {
+			const rect = canvas.getBoundingClientRect();
+			const sx = ((e.clientX - rect.left) / (rect.width || 1)) * viewW;
+			const sy = ((e.clientY - rect.top) / (rect.height || 1)) * viewH;
+			if (!dragging) {
+				stage.style.cursor = hitNode(sx, sy) >= 0 ? 'pointer' : 'grab';
+				return;
+			}
+			const dx = e.clientX - lx;
+			const dy = e.clientY - ly;
+			movedDist += Math.hypot(dx, dy);
+			lx = e.clientX;
+			ly = e.clientY;
+			rotY += dx * 0.0085;
+			rotX = Math.max(0.16, Math.min(0.95, rotX + dy * 0.0065));
+			velY = dx * 0.002;
+			velX = dy * 0.0016;
+		});
+		const stopDrag = (e: PointerEvent) => {
+			if (!dragging) return;
+			dragging = false;
+			stage.classList.remove('is-dragging');
+			if (movedDist < 6) {
+				const rect = canvas.getBoundingClientRect();
+				const sx = ((e.clientX - rect.left) / (rect.width || 1)) * viewW;
+				const sy = ((e.clientY - rect.top) / (rect.height || 1)) * viewH;
+				const hit = hitNode(sx, sy);
+				if (hit >= 0) {
+					selectedNode = hit;
+					hudAudio.playClick();
+					syncUI(false);
+				}
+			}
+		};
+		stage.addEventListener('pointerup', stopDrag);
+		stage.addEventListener('pointercancel', stopDrag);
+
+		root.querySelectorAll<HTMLButtonElement>('[data-cg-ctrl]').forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const act = btn.dataset.cgCtrl;
+				const ch = CHAINS[chainIdx];
+				if (act === 'in') {
+					targetZoom = Math.min(1.5, targetZoom * 1.16);
+					hudAudio.playTick(true);
+				} else if (act === 'out') {
+					targetZoom = Math.max(0.7, targetZoom / 1.16);
+					hudAudio.playTick(false);
+				} else if (act === 'reset') {
+					rotY = ch.defaultRotY;
+					rotX = ch.defaultRotX;
+					targetZoom = 1.0;
+					selectedNode = ch.defaultSel;
+					hudAudio.playClick();
+					syncUI(false);
+				} else if (act === 'spin') {
+					paused = !paused;
+					btn.setAttribute('aria-pressed', String(paused));
+					hudAudio.playTick(!paused);
+				}
+			});
+		});
+
+		const selectChain = (idx: number, dir: 'forward' | 'back' | null = null) => {
+			chainIdx = (idx + CHAINS.length) % CHAINS.length;
+			const ch = CHAINS[chainIdx];
+			selectedNode = ch.defaultSel;
+			rotY = ch.defaultRotY;
+			rotX = ch.defaultRotX;
+			if (dir) hudAudio.playSwitch(dir);
+			syncUI(true);
+		};
+
+		root.querySelector('[data-cg-prev]')?.addEventListener('click', () => selectChain(chainIdx - 1, 'back'));
+		root.querySelector('[data-cg-next]')?.addEventListener('click', () => selectChain(chainIdx + 1, 'forward'));
+
+		window.addEventListener('hud-open-cve-graph', (ev) => {
+			const cveId = (ev as CustomEvent<string>).detail;
+			const found = CHAINS.findIndex((c) => c.id === cveId);
+			if (found >= 0) selectChain(found, null);
+		});
+
+		window.addEventListener('hud-view-change', (ev) => {
+			const view = (ev as CustomEvent<string>).detail;
+			if (view === 'cve-graph') startLoop();
+			else stopLoop();
+		});
+		window.addEventListener('resize', resize);
+
+		syncUI(true);
+	}
+</script>

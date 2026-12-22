@@ -1,22 +1,42 @@
 ---
+import HudIcon from './HudIcon.astro';
 import ThemeToggle from './ThemeToggle.astro';
-import { NAV, SITE_TITLE } from '../consts';
+import { NAV } from '../consts';
 
 const here = Astro.url.pathname;
 const active = (href: string) => (href === '/' ? here === '/' : here.startsWith(href));
+const icons = ['system', 'projects', 'research'];
 ---
 
 <header class="site-head">
-	<div class="wrap">
-		<a class="brand" href="/">{SITE_TITLE}</a>
-		<nav class="site-nav">
-			{NAV.map((item) => (
+	<div class="wrap head-grid">
+		<a class="brand" href="/" aria-label="yuwkaa — home">
+			<span class="brand-mark" aria-hidden="true">
+				<svg viewBox="0 0 40 40" focusable="false">
+					<path class="bm-frame" d="M8 2.5h24l5.5 5.5v24L32 37.5H8L2.5 32V8z"></path>
+					<path class="bm-fill" d="M12.4 10.5h6.2l2.1 7.4 4.6-7.4h5.6l-8 11.7v6.3h-5.4v-6.3z"></path>
+					<path class="bm-line" d="M28.5 8.5l3 3M8.5 31.5l3-3"></path>
+				</svg>
+			</span>
+			<span class="brand-text">
+				<strong>yuwkaa</strong>
+				<small>security research // sys</small>
+			</span>
+		</a>
+
+		<nav class="site-nav" aria-label="Primary">
+			{NAV.map((item, i) => (
 				<a href={item.href} aria-current={active(item.href) ? 'page' : undefined}>
+					<HudIcon name={icons[i] ?? 'grid'} size={16} />
 					<span class="nav-main">{item.label}</span>
-					<span class="nav-sub">{item.sub}</span>
+					<span class="nav-idx">{String(i).padStart(2, '0')}</span>
 				</a>
 			))}
 		</nav>
-		<ThemeToggle />
+
+		<div class="head-meta">
+			<span class="sys-pill"><i aria-hidden="true"></i>SYS.ONLINE</span>
+			<ThemeToggle />
+		</div>
 	</div>
 </header>

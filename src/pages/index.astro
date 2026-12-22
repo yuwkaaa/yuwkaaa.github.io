@@ -2,8 +2,16 @@
 import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import avatar from '../assets/avatar.jpg';
+import HudCveGraph from '../components/HudCveGraph.astro';
+import HudCyberTools from '../components/HudCyberTools.astro';
+import HudIcon from '../components/HudIcon.astro';
+import HudMap from '../components/HudMap.astro';
+import HudMinigame from '../components/HudMinigame.astro';
+import HudMusic from '../components/HudMusic.astro';
+import HudTerminal from '../components/HudTerminal.astro';
 import PostCard from '../components/PostCard.astro';
 import RepoCard from '../components/RepoCard.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
 import Base from '../layouts/Base.astro';
 import { GITHUB_USER, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import { getRepos, splitRepos } from '../lib/github';
@@ -13,40 +21,644 @@ const posts = (await getCollection('research')).sort(
 );
 const { projects } = splitRepos(await getRepos());
 const cves = posts.filter((p) => p.data.kind === 'cve').length;
+const ctfs = posts.filter((p) => p.data.kind === 'ctf').length;
+const pad = (n: number) => String(n).padStart(2, '0');
+
+// True concentric annular sector wedges centered on (640, 408), R_in=318, R_out=456.
+const leftSectors = [
+	{
+		view: 'map',
+		label: 'System',
+		icon: 'system',
+		left: 194,
+		top: 191,
+		w: 169,
+		h: 141,
+		cx: 85.2,
+		cy: 77.1,
+		d: 'M 51.5 9.0 Q 42.6 4.3 38.1 13.2 A 456.0 456.0 0 0 0 7.4 92.4 Q 4.7 102.1 14.4 104.6 L 130.5 134.8 Q 138.3 136.8 140.4 129.1 A 318.0 318.0 0 0 1 161.1 75.8 Q 164.7 68.7 157.6 65.0 Z',
+	},
+	{
+		view: 'research',
+		label: 'Research',
+		icon: 'research',
+		left: 180,
+		top: 301,
+		w: 155,
+		h: 113,
+		cx: 75.4,
+		cy: 63.9,
+		d: 'M 25.4 6.7 Q 15.7 4.4 13.5 14.2 A 456.0 456.0 0 0 0 4.1 98.6 Q 4.0 108.6 14.0 108.6 L 134.0 108.1 Q 142.0 108.1 142.1 100.1 A 318.0 318.0 0 0 1 148.4 43.3 Q 150.2 35.5 142.4 33.7 Z',
+	},
+	{
+		view: 'projects',
+		label: 'Projects',
+		icon: 'projects',
+		left: 180,
+		top: 413,
+		w: 157,
+		h: 118,
+		cx: 77.2,
+		cy: 51.5,
+		d: 'M 14.2 9.0 Q 4.2 9.3 4.6 19.3 A 456.0 456.0 0 0 0 17.1 103.3 Q 19.5 113.0 29.2 110.4 L 145.1 79.4 Q 152.8 77.3 150.9 69.6 A 318.0 318.0 0 0 1 142.5 13.0 Q 142.2 5.0 134.2 5.2 Z',
+	},
+	{
+		view: 'operator',
+		label: 'About',
+		icon: 'user',
+		left: 199,
+		top: 494,
+		w: 170,
+		h: 145,
+		cx: 86.0,
+		cy: 58.0,
+		d: 'M 13.6 41.4 Q 4.0 44.3 7.0 53.8 A 456.0 456.0 0 0 0 40.4 131.9 Q 45.3 140.6 54.0 135.7 L 158.1 76.0 Q 165.1 72.0 161.2 65.0 A 318.0 318.0 0 0 1 138.6 12.5 Q 136.3 4.8 128.6 7.1 Z',
+	},
+];
+
+const tileRows = [
+	[
+		{ label: 'MAP', href: '/', icon: 'map', view: 'map', external: false },
+		{ label: 'ARCHIVE', href: '/research/', icon: 'archive', view: 'research', external: false },
+	],
+	[
+		{ label: 'PROJECTS', href: '/projects/', icon: 'grid', view: 'projects', external: false },
+		{ label: '3D TOPOLOGY', href: '/', icon: 'cube', view: 'cve-graph', external: false },
+	],
+	[
+		{ label: 'MUSIC', href: '/', icon: 'music', view: 'music', external: false },
+		{ label: 'MINIGAME', href: '/', icon: 'gamepad', view: 'minigame', external: false },
+	],
+	[
+		{ label: 'CYBER TOOLS', href: '/', icon: 'cipher', view: 'cyber', external: false },
+		{ label: 'TERMINAL', href: '/', icon: 'terminal', view: 'terminal', external: false },
+	],
+	[
+		{ label: 'GITHUB', href: `https://github.com/${GITHUB_USER}`, icon: 'github', view: null, external: true },
+		{ label: 'RSS FEED', href: '/rss.xml', icon: 'rss', view: null, external: false },
+	],
+];
+
+const formatShortDate = (d: Date) =>
+	d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+const hudPosts = posts.map((post) => ({
+	id: post.id,
+	title: post.data.title,
+	description: post.data.description,
+	date: formatShortDate(post.data.pubDate),
+	kind: post.data.kind,
+	cve: post.data.cve ?? post.data.event ?? post.data.kind.toUpperCase(),
+	vendor: post.data.vendor ?? '',
+	severity: post.data.severity ?? '',
+	advisory: post.data.advisory ?? '',
+	repo: post.data.repo ?? '',
+	tags: post.data.tags.slice(0, 4),
+	href: `/research/${post.id}/`,
+}));
 ---
 
-<Base title={SITE_TITLE} description={SITE_DESCRIPTION}>
-	<div class="hero">
-		<div class="wrap">
-			<div class="portrait">
-				<Image src={avatar} alt="" width={328} height={328} loading="eager" />
+<Base title={SITE_TITLE} description={SITE_DESCRIPTION} bare>
+	<section class="hud-screen" data-hud-root>
+		<div class="hud-cursor-glow" aria-hidden="true"></div>
+
+		<a class="hud-corner-brand" href="/" aria-label="yuwkaa — home">
+			<span class="brand-mark" aria-hidden="true">
+				<svg viewBox="0 0 40 40" focusable="false">
+					<path class="bm-frame" d="M8 2.5h24l5.5 5.5v24L32 37.5H8L2.5 32V8z"></path>
+					<path class="bm-fill" d="M12.4 10.5h6.2l2.1 7.4 4.6-7.4h5.6l-8 11.7v6.3h-5.4v-6.3z"></path>
+				</svg>
+			</span>
+			<span class="brand-text"><strong>yuwkaa</strong><small>security interface // sys.hud</small></span>
+		</a>
+
+		<div class="hud-viewport">
+			<!-- Zero-JS, zero-mask GPU-composited counter-rotating Endfield outer segmented rings -->
+			<div class="hud-orbits" aria-hidden="true">
+				<svg class="orbit-svg orbit-cw-slow" viewBox="0 0 1060 1060" width="1060" height="1060">
+					<circle cx="530" cy="530" r="470" fill="none" stroke="currentColor" stroke-opacity="0.3" stroke-width="2" stroke-dasharray="84 48 18 36 138 92 26 52" />
+					<circle cx="530" cy="530" r="458" fill="none" stroke="var(--hud-sec, var(--accent))" stroke-opacity="0.46" stroke-width="1.3" stroke-dasharray="6 18 28 22" />
+					<circle cx="950" cy="318" r="3.4" fill="var(--accent)" />
+					<circle cx="742" cy="950" r="3.2" fill="var(--accent)" />
+					<circle cx="110" cy="742" r="3.2" fill="var(--accent)" />
+					<circle cx="318" cy="110" r="3.0" fill="var(--accent)" />
+				</svg>
+				<svg class="orbit-svg orbit-ccw-mid" viewBox="0 0 840 840" width="840" height="840">
+					<circle cx="420" cy="420" r="398" fill="none" stroke="currentColor" stroke-opacity="0.26" stroke-width="1.8" stroke-dasharray="56 38 14 28 96 60" />
+					<circle cx="420" cy="420" r="386" fill="none" stroke="var(--accent)" stroke-opacity="0.38" stroke-width="2.5" stroke-dasharray="2.5 18" />
+				</svg>
+				<svg class="orbit-svg orbit-cw-inner" viewBox="0 0 690 690" width="690" height="690">
+					<circle cx="345" cy="345" r="330" fill="none" stroke="var(--hud-sec, var(--accent))" stroke-opacity="0.54" stroke-width="2" stroke-dasharray="34 42 12 28 66 52" />
+				</svg>
 			</div>
-			<div>
-				<h1>Hi, I'm <em>Nguyen Le Thanh Nam</em></h1>
-				<p class="handle">yuwkaa</p>
-				<p>
-					Web security and red teaming. I research CVEs, do bug bounty, and build
-					research frameworks.
-				</p>
-				<ul class="creds">
-					<li class="chip hot">{cves} published {cves === 1 ? 'CVE' : 'CVEs'}</li>
-					<li class="chip">Red team 1st &mdash; Dong Nai live-fire cyber drill</li>
-					<li class="chip">Red team 2nd &mdash; HCMC live-fire cyber drill</li>
-					<li class="chip">Vortex &mdash; accepted at NSS 2026</li>
+			<div class="hud-stage" data-hud-stage>
+				<!-- Static outer Endfield architectural frame (sits back in Z-depth for 3D mouse parallax) -->
+				<svg class="hud-frame-svg" viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+					<defs>
+						<linearGradient id="sectorMetal" x1="0" y1="0" x2="0.15" y2="1">
+							<stop offset="0%" stop-color="#e5e6e1" stop-opacity="0.9" />
+							<stop offset="52%" stop-color="#cfD0cb" stop-opacity="0.86" />
+							<stop offset="100%" stop-color="#b5b7b1" stop-opacity="0.84" />
+						</linearGradient>
+						<linearGradient id="sectorMetalActive" x1="0" y1="0" x2="0.15" y2="1">
+							<stop offset="0%" stop-color="#f7f8f3" stop-opacity="0.96" />
+							<stop offset="55%" stop-color="#e9eae3" stop-opacity="0.94" />
+							<stop offset="100%" stop-color="#d7d9cf" stop-opacity="0.92" />
+						</linearGradient>
+					</defs>
+
+					<circle cx="640" cy="408" r="470" class="hf-outer"></circle>
+					<circle cx="640" cy="408" r="398" class="hf-mid"></circle>
+					<circle cx="640" cy="408" r="338" class="hf-dash"></circle>
+					<circle cx="292" cy="112" r="3.4" class="hf-node"></circle>
+					<circle cx="998" cy="128" r="3.2" class="hf-node"></circle>
+					<circle cx="1078" cy="542" r="3.2" class="hf-node"></circle>
+					<circle cx="222" cy="616" r="3.0" class="hf-node"></circle>
+
+					<path class="hf-wing" d="M 148 242 L 234 288 A 384 384 0 0 0 234 528 L 148 574 A 474 474 0 0 1 148 242 Z"></path>
+					<path class="hf-wing" d="M 1132 242 L 1046 288 A 384 384 0 0 1 1046 528 L 1132 574 A 474 474 0 0 0 1132 242 Z"></path>
+
+					<!-- Authentic Endfield triple parallel silver conduit hairlines connecting left sectors to ring -->
+					<g class="hf-conduits">
+						<path d="M 338 286 L 372 299 M 340 291.6 L 371.5 303.9 M 342 297 L 371 309"></path>
+						<path d="M 320 366 L 354 370 M 320.0 372.1 L 353.8 375.9 M 320 378 L 354 381"></path>
+						<path d="M 321 449 L 355 444 M 321.5 455.0 L 355.1 450.1 M 322 461 L 356 456"></path>
+						<path d="M 342 529 L 374 516 M 344.0 534.8 L 375.3 521.5 M 346 540 L 377 527"></path>
+					</g>
+
+					<g class="hf-bridge">
+						<path d="M 884 216 L 918 182 M 893 222 L 927 188 M 902 228 L 936 194" class="hf-bridge-yel"></path>
+						<path d="M 862 204 L 912 172" class="hf-bridge-line"></path>
+					</g>
+
+					<circle cx="640" cy="408" r="298" class="hf-bezel-dark"></circle>
+
+					<path class="hf-arc-white" d="M 362 300 A 298 298 0 0 0 362 516"></path>
+					<path class="hf-arc-white" d="M 918 300 A 298 298 0 0 1 918 516"></path>
+					<path class="hf-arc-thin" d="M 408 212 A 302 302 0 0 0 374 268"></path>
+					<path class="hf-arc-thin" d="M 872 212 A 302 302 0 0 1 906 268"></path>
+					<path class="hf-arc-thin" d="M 408 604 A 302 302 0 0 1 374 548"></path>
+					<path class="hf-arc-thin" d="M 872 604 A 302 302 0 0 0 906 548"></path>
+
+					<path class="hf-arc-yel" d="M 476 164 A 292 292 0 0 1 840 198"></path>
+					<path class="hf-arc-yel-soft" d="M 908 498 A 286 286 0 0 1 772 664"></path>
+					<polygon class="hf-tri" points="578,118 596,114 589,131"></polygon>
+					<polygon class="hf-tri" points="866,220 878,234 861,236"></polygon>
+					<polygon class="hf-tri-sm" points="694,698 708,694 702,706"></polygon>
+
+					<g class="hf-cross">
+						<path d="M 870 110 h 10 M 875 105 v 10"></path>
+						<path d="M 404 688 h 10 M 409 683 v 10"></path>
+						<path d="M 944 658 h 10 M 949 653 v 10"></path>
+						<path d="M 192 396 h 10 M 197 391 v 10"></path>
+					</g>
+				</svg>
+
+				<!-- Upper-left telemetry alerts -->
+				<ul class="hud-alerts" aria-label="Telemetry status">
+					<li><span class="alert-stripe" aria-hidden="true"></span><i aria-hidden="true"></i>CVES <b>{pad(cves)}</b> LOGGED</li>
+					<li><span class="alert-stripe" aria-hidden="true"></span><i aria-hidden="true"></i>INDEX <b>100%</b> SYNC</li>
 				</ul>
-				<div class="hero-links">
-					<a class="btn" href="/research/">research</a>
-					<a class="btn ghost" href="/projects/">projects</a>
-					<a class="btn ghost" href={`https://github.com/${GITHUB_USER}`}>github</a>
+
+				<!-- Upper-left title & upper-right counter perched directly over the dial rim -->
+				<header class="hud-dial-header">
+					<div class="hud-dial-title">
+						<strong>YUWKAA</strong>
+						<small>SYSTEM INTERFACE</small>
+					</div>
+					<div class="hud-dial-counter">
+						<span class="counter-badge" aria-hidden="true"><HudIcon name="bolt" size={15} /></span>
+						<b>{pad(cves)}</b><span>/ {pad(cves)}</span>
+					</div>
+				</header>
+
+				<!-- LEFT TRUE CURVED ANNULAR SECTOR PLATES -->
+				<nav class="hud-left-sectors" aria-label="HUD Primary">
+					{leftSectors.map((sec, idx) => (
+						<button
+							type="button"
+							class={`sector-plate${idx === 0 ? ' is-active' : ''}`}
+							data-hud-view={sec.view}
+							aria-pressed={idx === 0 ? 'true' : 'false'}
+							style={`--sx:${sec.left}px;--sy:${sec.top}px;--sw:${sec.w}px;--sh:${sec.h}px;--lx:${sec.cx}px;--ly:${sec.cy}px;--stagger:${idx};--clip-path:path('${sec.d}');`}
+						>
+							<svg class="sector-svg" viewBox={`0 0 ${sec.w} ${sec.h}`} aria-hidden="true">
+								<path class="sector-back" d={sec.d} />
+								<path class="sector-fill" d={sec.d} />
+								<path class="sector-bevel" d={sec.d} />
+							</svg>
+							<span class="plate-sheen" aria-hidden="true"></span>
+							<span class="sector-content">
+								<span class="plate-icon"><HudIcon name={sec.icon} size={25} /></span>
+								<span class="plate-label">{sec.label}</span>
+							</span>
+						</button>
+					))}
+				</nav>
+
+				<!-- BOTTOM-LEFT TILTED OPERATOR PROFILE CARD + RED POWER BUTTON -->
+				<div class="hud-profile-dock">
+					<ThemeToggle />
+					<button
+						type="button"
+						class="profile-plate"
+						data-hud-view="operator"
+						aria-label="Open operator profile in HUD"
+					>
+						<span class="plate-sheen" aria-hidden="true"></span>
+						<span class="profile-avatar">
+							<Image src={avatar} alt="" width={112} height={112} loading="eager" />
+						</span>
+						<span class="profile-info">
+							<strong>Nguyen Le Thanh Nam</strong>
+							<span class="profile-stats">
+								<b>{pad(cves)}</b>
+								<span class="profile-auth">
+									<small>AUTHORITY</small>
+									<em>MAX</em>
+								</span>
+								<span class="auth-hex" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="18" height="18">
+										<polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#1b1f1b" stroke="#8ee27a" stroke-width="1.6" />
+										<path d="M9 12l2.1 2.2L15.4 9.8" fill="none" stroke="#e9f23f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+									</svg>
+								</span>
+							</span>
+							<span class="profile-uid-bar">UID: <em>YW-2026 // @YUWKAA</em><span class="uid-arrow" aria-hidden="true">&#9656;</span></span>
+						</span>
+					</button>
+				</div>
+
+				<!-- CENTER INTERACTIVE ENDFIELD DISPLAY CIRCLE -->
+				<div class="hud-center-wrap">
+					<div class="hud-circle" data-hud-circle>
+						<span class="hud-circle-ticks" aria-hidden="true"></span>
+						<div class="hud-circle-inner">
+							<div class="dial-reticle" aria-hidden="true"></div>
+
+							<!-- VIEW 1 (DEFAULT): ENDFIELD TACTICAL MAP -->
+							<div class="hud-panel is-active" data-panel="map">
+								<HudMap />
+							</div>
+
+							<!-- VIEW 2: INTERACTIVE 3D CVE ATTACK-PATH NODE GRAPH -->
+							<div class="hud-panel" data-panel="cve-graph" hidden>
+								<HudCveGraph />
+							</div>
+
+							<!-- VIEW 3: NOW PLAYING (MUSIC SEARCH + PLAYER) -->
+							<div class="hud-panel" data-panel="music" hidden>
+								<div class="panel-scroll panel-scroll-music">
+									<div class="panel-tilt">
+										<HudMusic />
+									</div>
+								</div>
+							</div>
+
+							<!-- VIEW 4: CLOSURE'S MINIGAME (3D PIXEL PET MERGE) -->
+							<div class="hud-panel" data-panel="minigame" hidden>
+								<div class="panel-mini-wrap">
+									<div class="panel-tilt">
+										<HudMinigame />
+									</div>
+								</div>
+							</div>
+
+							<!-- VIEW 4B: CYBER TOOLS SECURITY WORKBENCH -->
+							<div class="hud-panel" data-panel="cyber" hidden>
+								<div class="panel-scroll">
+									<div class="panel-tilt">
+										<HudCyberTools />
+									</div>
+								</div>
+							</div>
+
+							<!-- VIEW 4C: INTERACTIVE ENDFIELD COMMAND TERMINAL -->
+							<div class="hud-panel" data-panel="terminal" hidden>
+								<div class="panel-scroll">
+									<div class="panel-tilt">
+										<HudTerminal />
+									</div>
+								</div>
+							</div>
+
+							<!-- VIEW 5: RESEARCH ARCHIVE -->
+							<div class="hud-panel" data-panel="research" hidden>
+								<div class="panel-scroll">
+									<div class="panel-tilt">
+										<div class="panel-head">
+											<span class="panel-crumb">HUD / ARCHIVE</span>
+											<div class="panel-title-row">
+												<strong class="panel-title">RESEARCH</strong>
+												<a class="panel-ext" href="/research/">FULL PAGE &#8599;</a>
+											</div>
+											<i class="panel-rule" aria-hidden="true"></i>
+										</div>
+
+										<div class="dial-tabs" role="tablist" aria-label="Filter HUD archive">
+											<button type="button" role="tab" data-dial-filter="all" aria-selected="true">ALL {pad(posts.length)}</button>
+											<button type="button" role="tab" data-dial-filter="cve" aria-selected="false">CVE {pad(cves)}</button>
+											<button type="button" role="tab" data-dial-filter="ctf" aria-selected="false">CTF {pad(ctfs)}</button>
+										</div>
+
+										<ul class="dial-list" data-dial-list>
+											{hudPosts.map((item, i) => (
+												<li data-kind={item.kind} style={`--row-i:${Math.min(i, 10)};`}>
+													<button
+														type="button"
+														class="dial-row"
+														data-hud-view={`cve:${item.id}`}
+														data-hud-dir="forward"
+													>
+														<span class="dial-row-top">
+															<span class="dial-code">{item.cve}</span>
+															{item.severity && <span class="dial-sev">{item.severity}</span>}
+														</span>
+														<span class="dial-row-title">{item.title.replace(/^CVE-\d{4}-\d+\s*[—-]\s*/i, '')}</span>
+														<span class="dial-row-meta">{item.vendor || item.kind.toUpperCase()} · {item.date}</span>
+													</button>
+												</li>
+											))}
+										</ul>
+									</div>
+								</div>
+							</div>
+
+							<!-- VIEW 6: PROJECTS -->
+							<div class="hud-panel" data-panel="projects" hidden>
+								<div class="panel-scroll">
+									<div class="panel-tilt">
+										<div class="panel-head">
+											<span class="panel-crumb">HUD / BUILT</span>
+											<div class="panel-title-row">
+												<strong class="panel-title">PROJECTS</strong>
+												<a class="panel-ext" href="/projects/">FULL PAGE &#8599;</a>
+											</div>
+											<i class="panel-rule" aria-hidden="true"></i>
+										</div>
+
+										<ul class="dial-list">
+											{projects.length === 0 ? (
+												<li class="dial-empty">No public project repos fetched.</li>
+											) : (
+												projects.map((repo, i) => (
+													<li style={`--row-i:${Math.min(i, 10)};`}>
+														<a class="dial-row dial-row-link" href={repo.html_url} target="_blank" rel="noopener">
+															<span class="dial-row-top">
+																<span class="dial-code">{repo.name}</span>
+																<span class="dial-sev is-neutral">
+																	{repo.language ?? 'REPO'}{repo.stargazers_count > 0 ? ` · ★ ${repo.stargazers_count}` : ''}
+																</span>
+															</span>
+															<span class="dial-row-title">{repo.description ?? 'Security tooling repository.'}</span>
+															<span class="dial-row-meta">GITHUB REPOSITORY &#8599;</span>
+														</a>
+													</li>
+												))
+											)}
+										</ul>
+									</div>
+								</div>
+							</div>
+
+							<!-- VIEW 7: OPERATOR / ABOUT -->
+							<div class="hud-panel" data-panel="operator" hidden>
+								<div class="panel-scroll">
+									<div class="panel-tilt">
+										<div class="panel-head">
+											<span class="panel-crumb">HUD / ABOUT</span>
+											<strong class="panel-title">OPERATOR</strong>
+											<i class="panel-rule" aria-hidden="true"></i>
+										</div>
+
+										<div class="op-banner">
+											<div>
+												<strong>Nguyen Le Thanh Nam</strong>
+												<span>@yuwkaa // Web Security &amp; Red Teaming</span>
+											</div>
+											<span class="op-ver">YW-2026</span>
+										</div>
+
+										<div class="op-meter">
+											<div class="op-meter-head">
+												<span>PUBLISHED CVES</span>
+												<b>{pad(cves)} VERIFIED</b>
+											</div>
+											<div class="op-bars" aria-hidden="true">
+												{Array.from({ length: 14 }).map((_, i) => (
+													<i class={i < Math.min(14, cves + 3) ? 'is-on' : ''}></i>
+												))}
+											</div>
+										</div>
+
+										<div class="op-honors" aria-label="Awards and publications">
+											<div class="op-honor is-paper">
+												<span class="op-h-tag">PAPER · NSS / SOCIALSEC 2026</span>
+												<b>Vortex — Accepted at NSS 2026 (SocialSec)</b>
+											</div>
+											<div class="op-honor">
+												<span class="op-h-tag">AWARD · 1ST PLACE</span>
+												<b>Red Team 1st — Dong Nai Live-Fire Cyber Drill</b>
+											</div>
+											<div class="op-honor">
+												<span class="op-h-tag">AWARD · 2ND PLACE</span>
+												<b>Red Team 2nd — HCMC Live-Fire Cyber Drill</b>
+											</div>
+										</div>
+
+										<div class="op-facts">
+											<div><span>AFFILIATION</span><b>InSecLab-W1 (UIT)</b></div>
+											<div><span>FOCUS</span><b>CVE Research · Bug Bounty · Red Teaming</b></div>
+											<div><span>NODE</span><b>Ho Chi Minh City · UTC+7</b></div>
+										</div>
+
+										<div class="op-actions">
+											<a class="dial-btn is-primary" href={`https://github.com/${GITHUB_USER}`} target="_blank" rel="noopener">
+												GITHUB &#8599;
+											</a>
+											<a class="dial-btn" href="/research/">RESEARCH LOG &#8599;</a>
+											<a class="dial-btn" href="/rss.xml">RSS FEED</a>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							<!-- VIEW 8: DYNAMIC CVE DOSSIER -->
+							<div class="hud-panel" data-panel="dossier" hidden>
+								<div class="panel-scroll">
+									<div class="panel-tilt">
+										<div class="panel-head">
+											<span class="panel-crumb" data-dossier-crumb>HUD / CVE</span>
+											<div class="panel-title-row">
+												<strong class="panel-title" data-dossier-code>CVE-2026-149801</strong>
+												<button type="button" class="panel-ext" data-hud-view="research" data-hud-dir="back">&#8592; ARCHIVE</button>
+											</div>
+											<i class="panel-rule" aria-hidden="true"></i>
+										</div>
+
+										<div class="dossier-meta">
+											<span class="dial-sev" data-dossier-sev>8.5 High</span>
+											<span class="dossier-chip" data-dossier-vendor></span>
+											<span class="dossier-chip" data-dossier-date></span>
+										</div>
+
+										<div class="dossier-card">
+											<h3 class="dossier-title" data-dossier-title></h3>
+											<p class="dossier-desc" data-dossier-desc></p>
+											<div class="dossier-tags" data-dossier-tags></div>
+										</div>
+
+										<div class="op-actions">
+											<a class="dial-btn is-primary" data-dossier-read href="/research/">READ FULL WRITEUP &#8599;</a>
+											<button type="button" class="dial-btn" data-dossier-graph data-hud-view="cve-graph" data-hud-dir="forward">
+												3D ATTACK PATH
+											</button>
+											<a class="dial-btn" data-dossier-repo href={`https://github.com/${GITHUB_USER}`} target="_blank" rel="noopener">POC REPO &#8599;</a>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							<!-- Iconic tiny white circular bolt emblem perched above the twin yellow wings -->
+							<button
+								type="button"
+								class="dial-center-bolt"
+								data-hud-view="map"
+								title="Return to Tactical Map (Esc)"
+								aria-label="Return to Tactical Map"
+							>
+								<HudIcon name="bolt" size={12} />
+							</button>
+
+							<!-- ICONIC BOTTOM TWIN CURVED FROSTED-GOLD WING BUTTONS -->
+							<div class="hud-bottom-wings">
+								<button
+									type="button"
+									class="wing-btn wing-left"
+									data-hud-view="research"
+									aria-pressed="false"
+								>
+									<span class="plate-sheen" aria-hidden="true"></span>
+									<HudIcon name="archive" size={20} />
+									<span class="wing-text">
+										<b>Archive</b>
+										<small>{pad(posts.length)} LOGS</small>
+									</span>
+								</button>
+								<button
+									type="button"
+									class="wing-btn wing-right"
+									data-hud-view="projects"
+									aria-pressed="false"
+								>
+									<span class="plate-sheen" aria-hidden="true"></span>
+									<HudIcon name="activity" size={20} />
+									<span class="wing-text">
+										<b>Projects</b>
+										<small>{pad(projects.length)} REPOS</small>
+									</span>
+								</button>
+							</div>
+						</div>
+
+						<div class="hud-wordmark">YUWKAA</div>
+					</div>
+				</div>
+
+				<!-- TOP-RIGHT ANGLED ENDFIELD CLOCK WIDGET -->
+				<div class="hud-clock" data-hud-clock aria-label="Local time and HUD status">
+					<div class="clock-pill">
+						<span data-hud-date>MON DEC 21</span>
+						<b data-clock-status>SYNC 100%</b>
+					</div>
+					<div class="clock-body">
+						<time class="clock-digits" data-hud-time>00:00:00</time>
+						<span class="clock-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+					</div>
+					<div class="clock-foot">
+						<button type="button" class="clock-toggle" data-clock-theme title="Toggle OPS / LAB display mode">
+							<span data-clock-mode-label>OPS MODE</span>
+						</button>
+						<div class="clock-palettes" role="group" aria-label="UI color palette">
+							<button type="button" class="pal-chip is-default is-on" data-palette-pick="default" title="Default Endfield Yellow" aria-label="Default Endfield Yellow"></button>
+							<button type="button" class="pal-chip is-cobalt" data-palette-pick="cobalt" title="Vàng - Xanh nước biển" aria-label="Gold & Sea Blue"></button>
+							<button type="button" class="pal-chip is-crimson" data-palette-pick="crimson" title="Đỏ - Đen" aria-label="Crimson & Black"></button>
+							<button type="button" class="pal-chip is-sakura" data-palette-pick="sakura" title="Đỏ - Hồng (Sakura)" aria-label="Sakura Red & Pink"></button>
+							<button type="button" class="pal-chip is-mono" data-palette-pick="mono" title="Trắng - Đen" aria-label="White & Black"></button>
+						</div>
+						<button type="button" class="clock-toggle clock-sfx" data-clock-sfx aria-pressed="true" title="Toggle HUD sound effects (M)">
+							<i aria-hidden="true"></i>
+							<span data-clock-sfx-label>SFX</span>
+						</button>
+					</div>
+				</div>
+
+				<!-- RIGHT 2x5 EXACT RADIAL-ARC LAYERED ENDFIELD TILES -->
+				<div class="hud-right-arc" aria-label="HUD Modules">
+					{tileRows.map((row, rIdx) => (
+						<div class={`tile-row row-${rIdx}`} style={`--row-stagger:${rIdx};`}>
+							{row.map((tile) =>
+								tile.view ? (
+									<div class="tile-slot">
+										<span class="tile-layer-back" aria-hidden="true"></span>
+										<button
+											type="button"
+											class={`hud-tile${tile.view === 'map' ? ' is-active' : ''}`}
+											data-hud-view={tile.view}
+											aria-pressed={tile.view === 'map' ? 'true' : 'false'}
+										>
+											<span class="plate-sheen" aria-hidden="true"></span>
+											<HudIcon name={tile.icon} size={24} />
+											<span>{tile.label}</span>
+										</button>
+									</div>
+								) : (
+									<div class="tile-slot">
+										<span class="tile-layer-back" aria-hidden="true"></span>
+										<a
+											class="hud-tile"
+											href={tile.href}
+											target={tile.external ? '_blank' : undefined}
+											rel={tile.external ? 'noopener' : undefined}
+										>
+											<span class="plate-sheen" aria-hidden="true"></span>
+											<HudIcon name={tile.icon} size={24} />
+											<span>{tile.label}</span>
+										</a>
+									</div>
+								),
+							)}
+						</div>
+					))}
+					<div class="right-arc-footer" aria-hidden="true">
+						<span class="arc-footer-bar"></span>
+						<span class="arc-footer-chev"></span>
+					</div>
 				</div>
 			</div>
 		</div>
-	</div>
+	</section>
+
+	<section class="band band-creds">
+		<div class="wrap">
+			<div class="cred-strip" aria-label="Credentials, paper and red team awards">
+				<span class="cred-chip is-hot">{pad(cves)} PUBLISHED CVES</span>
+				<span class="cred-chip">RED TEAM 1ST — DONG NAI LIVE-FIRE CYBER DRILL</span>
+				<span class="cred-chip">RED TEAM 2ND — HCMC LIVE-FIRE CYBER DRILL</span>
+				<span class="cred-chip is-paper">VORTEX — ACCEPTED AT NSS / SOCIALSEC 2026</span>
+			</div>
+		</div>
+	</section>
 
 	<section class="band">
 		<div class="wrap">
-			<p class="label">latest</p>
-			<h2>Findings and writeups</h2>
+			<div class="section-head">
+				<div>
+					<p class="label">// LATEST TRANSMISSIONS</p>
+					<h2>Findings &amp; writeups</h2>
+				</div>
+				<a class="section-link" href="/research/">FULL ARCHIVE <b>&#8599;</b></a>
+			</div>
 			<ul class="grid">
 				{posts.slice(0, 6).map((post) => <li><PostCard post={post} /></li>)}
 			</ul>
@@ -54,14 +666,524 @@ const cves = posts.filter((p) => p.data.kind === 'cve').length;
 	</section>
 
 	{projects.length > 0 && (
-		<section class="band">
+		<section class="band band-projects">
 			<div class="wrap">
-				<p class="label">built</p>
-				<h2>Projects</h2>
+				<div class="section-head">
+					<div>
+						<p class="label">// BUILT SYSTEMS</p>
+						<h2>Projects</h2>
+					</div>
+					<a class="section-link" href="/projects/">ALL PROJECTS <b>&#8599;</b></a>
+				</div>
 				<ul class="grid">
 					{projects.slice(0, 3).map((repo) => <li><RepoCard repo={repo} /></li>)}
 				</ul>
 			</div>
 		</section>
 	)}
+
+	<script id="hud-posts-data" type="application/json" set:html={JSON.stringify(hudPosts)} />
+
+	<script>
+		import { hudAudio } from '../lib/hudAudio';
+
+		type HudPost = {
+			id: string;
+			title: string;
+			description: string;
+			date: string;
+			kind: string;
+			cve: string;
+			vendor: string;
+			severity: string;
+			advisory: string;
+			repo: string;
+			tags: string[];
+			href: string;
+		};
+
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const hudRoot = document.querySelector<HTMLElement>('[data-hud-root]');
+		const hudStage = document.querySelector<HTMLElement>('[data-hud-stage]');
+
+		// --- Dynamic viewport-fitting HUD scale (bold full-screen 3D cockpit presence) ---
+		const updateStageScale = () => {
+			if (!hudRoot) return;
+			if (window.innerWidth <= 1020) {
+				hudRoot.style.removeProperty('--stage-scale');
+				return;
+			}
+			const vw = window.innerWidth;
+			const vh = window.innerHeight;
+			const fitW = (vw - 28) / 1095;
+			const fitH = (vh - 34) / 680;
+			const sc = Math.max(0.86, Math.min(1.42, Math.min(fitW, fitH)));
+			hudRoot.style.setProperty('--stage-scale', sc.toFixed(3));
+		};
+		updateStageScale();
+		window.addEventListener('resize', updateStageScale, { passive: true });
+
+		// --- 3D Mouse-Parallax Depth Tilt across the entire HUD (continuous everywhere!) ---
+		if (hudRoot && hudStage && !reduced) {
+			let targetX = 0;
+			let targetY = 0;
+			let curX = 0;
+			let curY = 0;
+			let tiltRaf = 0;
+			let activePanelName = 'map';
+
+			const stepTilt = () => {
+				const damp = activePanelName === 'minigame' ? 0.3 : 1;
+				const tx = targetX * damp;
+				const ty = targetY * damp;
+				curX += (tx - curX) * 0.1;
+				curY += (ty - curY) * 0.1;
+				hudRoot.style.setProperty('--tilt-x', curX.toFixed(4));
+				hudRoot.style.setProperty('--tilt-y', curY.toFixed(4));
+				if (Math.abs(tx - curX) > 0.0008 || Math.abs(ty - curY) > 0.0008) {
+					tiltRaf = requestAnimationFrame(stepTilt);
+				} else {
+					tiltRaf = 0;
+				}
+			};
+			const wakeTilt = () => {
+				if (!tiltRaf) tiltRaf = requestAnimationFrame(stepTilt);
+			};
+
+			const cursorGlow = hudRoot.querySelector<HTMLElement>('.hud-cursor-glow');
+			hudRoot.addEventListener(
+				'pointermove',
+				(e) => {
+					if (window.innerWidth <= 1020) return;
+					const r = hudRoot.getBoundingClientRect();
+					if (!r.width || !r.height) return;
+					const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+					const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+					// Update cursor glow ONLY on the isolated backdrop layer, never on hudRoot ancestor!
+					cursorGlow?.style.setProperty('--mx', `${(((nx + 1) / 2) * 100).toFixed(1)}%`);
+					cursorGlow?.style.setProperty('--my', `${(((ny + 1) / 2) * 100).toFixed(1)}%`);
+					// Continuous symmetric tilt across the ENTIRE HUD (including button banks!)
+					targetX = Math.max(-1, Math.min(1, nx * 1.12));
+					targetY = Math.max(-1, Math.min(1, ny * 1.05));
+					wakeTilt();
+				},
+				{ passive: true },
+			);
+
+			hudRoot.addEventListener('pointerleave', () => {
+				targetX = 0;
+				targetY = 0;
+				wakeTilt();
+			});
+
+			window.addEventListener('hud-view-change', (ev) => {
+				activePanelName = (ev as CustomEvent<string>).detail;
+				wakeTilt();
+			});
+		}
+
+		// --- Live clock + date pill + mode/SFX micro-toggles + music VU sync -------
+		const timeEl = document.querySelector('[data-hud-time]');
+		const dateEl = document.querySelector('[data-hud-date]');
+		const clockEl = document.querySelector('[data-hud-clock]');
+		const clockStatus = document.querySelector('[data-clock-status]');
+		const modeLabel = document.querySelector('[data-clock-mode-label]');
+		const sfxBtn = document.querySelector<HTMLButtonElement>('[data-clock-sfx]');
+		const sfxLabel = document.querySelector('[data-clock-sfx-label]');
+
+		const two = (n: number) => String(n).padStart(2, '0');
+		const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+		const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+		const tick = () => {
+			const now = new Date();
+			if (timeEl) {
+				timeEl.textContent = `${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`;
+			}
+			if (dateEl) {
+				dateEl.textContent = `${days[now.getDay()]} ${months[now.getMonth()]} ${now.getDate()}`;
+			}
+		};
+		tick();
+		setInterval(tick, 1000);
+
+		window.addEventListener('hud-music-state', (ev) => {
+			const detail = (ev as CustomEvent<{ playing: boolean; title: string }>).detail;
+			clockEl?.classList.toggle('is-music-playing', Boolean(detail?.playing));
+			if (clockStatus) {
+				clockStatus.textContent = detail?.playing ? '♫ PLAYING' : 'SYNC 100%';
+			}
+		});
+
+		const syncModeLabel = () => {
+			if (!modeLabel) return;
+			const light = document.documentElement.dataset.theme === 'light';
+			modeLabel.textContent = light ? 'LAB MODE' : 'OPS MODE';
+		};
+		syncModeLabel();
+		window.addEventListener('themechange', syncModeLabel);
+
+		document.querySelector('[data-clock-theme]')?.addEventListener('click', () => {
+			document.getElementById('theme-toggle')?.click();
+		});
+
+		const syncSfxUi = () => {
+			const on = !hudAudio.isMuted();
+			sfxBtn?.setAttribute('aria-pressed', String(on));
+			sfxBtn?.classList.toggle('is-muted', !on);
+			if (sfxLabel) sfxLabel.textContent = on ? 'SFX' : 'MUTE';
+		};
+		syncSfxUi();
+		window.addEventListener('hud-sfx-change', syncSfxUi);
+		sfxBtn?.addEventListener('click', () => {
+			hudAudio.toggleMute();
+			syncSfxUi();
+		});
+
+		// --- Live 5-Palette UI/UX Color Switcher (Default / Gold-Sea / Red-Black / Sakura Red-Pink / White-Black) ---
+		const palBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-palette-pick]')];
+		const applyPalette = (name: string, save = true) => {
+			const valid =
+				name === 'cobalt' || name === 'crimson' || name === 'mono' || name === 'sakura' ? name : 'default';
+			document.documentElement.dataset.palette = valid;
+			palBtns.forEach((b) => b.classList.toggle('is-on', b.dataset.palettePick === valid));
+			if (save) {
+				try {
+					localStorage.setItem('hud-palette', valid);
+				} catch {
+					// ignore
+				}
+			}
+			window.dispatchEvent(new CustomEvent('hud-palette-change', { detail: valid }));
+		};
+		applyPalette(document.documentElement.dataset.palette || 'default', false);
+		palBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				hudAudio.playTick(true);
+				applyPalette(btn.dataset.palettePick || 'default', true);
+			});
+		});
+		window.addEventListener('hud-set-palette', (ev) => {
+			applyPalette(String((ev as CustomEvent<string>).detail || 'default'), true);
+		});
+
+		// --- Exclusive single-button hover highlight + hysteresis anti-jitter lock (smooth while 3D tilts!) ---
+		const HOVER_PLATE_SEL = '.sector-plate, .hud-tile, .wing-btn, .profile-plate';
+		const HOVER_SFX_SEL =
+			'.sector-plate, .hud-tile, .wing-btn, .profile-plate, .dial-row, .dial-tabs button, .panel-ext, .dial-btn, .dial-center-bolt, .clock-toggle, .mini-skill, .mini-pause-btn';
+		let activeHoverPlate: HTMLElement | null = null;
+		let activeHoverSfx: HTMLElement | null = null;
+		let lastSfxEl: HTMLElement | null = null;
+		let lastSfxAt = 0;
+
+		const isNearRect = (el: HTMLElement, x: number, y: number, pad = 5) => {
+			const r = el.getBoundingClientRect();
+			return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+		};
+
+		const clearHoverPlate = () => {
+			if (activeHoverPlate) {
+				activeHoverPlate.classList.remove('is-hovered');
+				activeHoverPlate = null;
+			}
+		};
+
+		const setHoverPlate = (plate: HTMLElement | null) => {
+			if (plate === activeHoverPlate) return;
+			clearHoverPlate();
+			if (plate) {
+				plate.classList.add('is-hovered');
+				activeHoverPlate = plate;
+			}
+		};
+
+		const fireHoverSfxOnce = (sfxEl: HTMLElement | null) => {
+			if (sfxEl === activeHoverSfx) return;
+			activeHoverSfx = sfxEl;
+			if (!sfxEl) return;
+			const now = performance.now();
+			if (sfxEl === lastSfxEl && now - lastSfxAt < 140) return;
+			lastSfxEl = sfxEl;
+			lastSfxAt = now;
+			hudAudio.playHover(1);
+		};
+
+		document.addEventListener(
+			'pointermove',
+			(e) => {
+				const target = e.target as Element | null;
+				const plate = target?.closest<HTMLElement>(HOVER_PLATE_SEL) ?? null;
+				if (plate) {
+					setHoverPlate(plate);
+				} else if (activeHoverPlate && !isNearRect(activeHoverPlate, e.clientX, e.clientY, 5)) {
+					clearHoverPlate();
+				}
+
+				const sfxEl = target?.closest<HTMLElement>(HOVER_SFX_SEL) ?? null;
+				if (sfxEl) {
+					fireHoverSfxOnce(sfxEl);
+				} else if (activeHoverSfx && !isNearRect(activeHoverSfx, e.clientX, e.clientY, 5)) {
+					activeHoverSfx = null;
+				}
+			},
+			{ passive: true },
+		);
+
+		hudRoot?.addEventListener('pointerleave', () => {
+			clearHoverPlate();
+			activeHoverSfx = null;
+		});
+
+		window.addEventListener('blur', () => {
+			clearHoverPlate();
+			activeHoverSfx = null;
+		});
+
+		// --- Endfield directional in-circle view switching -------------------------
+		const dataEl = document.getElementById('hud-posts-data');
+		const postsList: HudPost[] = dataEl?.textContent ? JSON.parse(dataEl.textContent) : [];
+		const postMap = new Map(postsList.map((p) => [p.id, p]));
+
+		const circle = document.querySelector<HTMLElement>('[data-hud-circle]');
+		const panels = new Map<string, HTMLElement>();
+		document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => {
+			const key = p.dataset.panel;
+			if (key) panels.set(key, p);
+		});
+
+		let currentView = 'map';
+		let lastSourcePt: { x: number; y: number } | null = null;
+		let switchTimer = 0;
+
+		const getCenter = (el: HTMLElement | null) => {
+			if (!el) return null;
+			const r = el.getBoundingClientRect();
+			return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+		};
+
+		const populateDossier = (id: string) => {
+			const post = postMap.get(id);
+			if (!post) return false;
+			const setText = (sel: string, val: string) => {
+				const el = document.querySelector(sel);
+				if (el) el.textContent = val;
+			};
+			setText('[data-dossier-crumb]', `HUD / ${post.kind.toUpperCase()}`);
+			setText('[data-dossier-code]', post.cve);
+			const sevEl = document.querySelector<HTMLElement>('[data-dossier-sev]');
+			if (sevEl) {
+				sevEl.textContent = post.severity;
+				sevEl.hidden = !post.severity;
+			}
+			const venEl = document.querySelector<HTMLElement>('[data-dossier-vendor]');
+			if (venEl) {
+				venEl.textContent = post.vendor;
+				venEl.hidden = !post.vendor;
+			}
+			setText('[data-dossier-date]', post.date);
+			setText('[data-dossier-title]', post.title.replace(/^CVE-\d{4}-\d+\s*[—-]\s*/i, ''));
+			setText('[data-dossier-desc]', post.description);
+
+			const tagsEl = document.querySelector<HTMLElement>('[data-dossier-tags]');
+			if (tagsEl) {
+				tagsEl.innerHTML = '';
+				for (const t of post.tags) {
+					const span = document.createElement('span');
+					span.className = 'dossier-tag';
+					span.textContent = `#${t}`;
+					tagsEl.appendChild(span);
+				}
+			}
+
+			const readEl = document.querySelector<HTMLAnchorElement>('[data-dossier-read]');
+			if (readEl) readEl.href = post.href;
+			const graphBtn = document.querySelector<HTMLButtonElement>('[data-dossier-graph]');
+			if (graphBtn) graphBtn.dataset.cveGraphId = post.id;
+			const repoEl = document.querySelector<HTMLAnchorElement>('[data-dossier-repo]');
+			if (repoEl) {
+				if (post.repo) {
+					repoEl.href = post.repo;
+					repoEl.hidden = false;
+				} else {
+					repoEl.hidden = true;
+				}
+			}
+			return true;
+		};
+
+		const flashButton = (btn: HTMLElement | null) => {
+			if (!btn || reduced) return;
+			btn.classList.remove('is-flashing');
+			void btn.offsetWidth;
+			btn.classList.add('is-flashing');
+			window.setTimeout(() => btn.classList.remove('is-flashing'), 380);
+		};
+
+		const syncActiveButtons = (view: string) => {
+			const isCve = view.startsWith('cve:');
+			document.querySelectorAll<HTMLElement>('[data-hud-view]').forEach((btn) => {
+				const target = btn.dataset.hudView;
+				const active =
+					target === view ||
+					(isCve && target === 'research' && (btn.classList.contains('sector-plate') || btn.classList.contains('wing-btn')));
+				btn.classList.toggle('is-active', active);
+				if (btn.hasAttribute('aria-pressed')) {
+					btn.setAttribute('aria-pressed', String(active));
+				}
+			});
+		};
+
+		const switchView = (nextView: string, triggerEl: HTMLElement | null) => {
+			flashButton(triggerEl);
+			if (nextView === currentView) {
+				hudAudio.playTick();
+				return;
+			}
+
+			const prevKey = currentView.startsWith('cve:') ? 'dossier' : currentView;
+			const nextKey = nextView.startsWith('cve:') ? 'dossier' : nextView;
+			if (nextView.startsWith('cve:') && !populateDossier(nextView.slice(4))) return;
+
+			const prevPanel = panels.get(prevKey);
+			const nextPanel = panels.get(nextKey);
+			if (!nextPanel) return;
+
+			const dir = triggerEl?.dataset.hudDir;
+			hudAudio.playSwitch(dir === 'forward' ? 'forward' : dir === 'back' ? 'back' : 'neutral');
+			const isListPanel =
+				nextKey === 'research' ||
+				nextKey === 'projects' ||
+				nextKey === 'music' ||
+				nextKey === 'cyber' ||
+				nextKey === 'terminal' ||
+				nextKey === 'operator' ||
+				nextKey === 'dossier';
+			let dx = 0;
+			let dy = isListPanel ? -16 : 24;
+			if (dir === 'forward') {
+				dx = 34;
+				dy = -6;
+			} else if (dir === 'back') {
+				dx = -34;
+				dy = -6;
+			} else if (!isListPanel) {
+				const circleCenter = getCenter(circle);
+				const fromPt = lastSourcePt ?? circleCenter ?? { x: 0, y: 0 };
+				const toPt = getCenter(triggerEl) ?? circleCenter ?? { x: 0, y: 0 };
+				const vx = toPt.x - fromPt.x;
+				const vy = toPt.y - fromPt.y;
+				const len = Math.hypot(vx, vy);
+				if (len > 1) {
+					dx = (vx / len) * 38;
+					dy = (vy / len) * 38;
+				}
+				lastSourcePt = toPt;
+			} else {
+				const toPt = getCenter(triggerEl);
+				if (toPt) lastSourcePt = toPt;
+			}
+
+			currentView = nextView;
+			syncActiveButtons(nextView);
+
+			window.clearTimeout(switchTimer);
+
+			panels.forEach((p, k) => {
+				p.classList.remove('is-leaving', 'is-entering');
+				if (k !== prevKey && k !== nextKey) {
+					p.classList.remove('is-active');
+					p.hidden = true;
+				}
+			});
+
+			const showNext = () => {
+				if (prevPanel && prevPanel !== nextPanel) {
+					prevPanel.classList.remove('is-active', 'is-leaving');
+					prevPanel.hidden = true;
+				}
+				nextPanel.hidden = false;
+				nextPanel.style.setProperty('--hud-dx', `${dx.toFixed(1)}px`);
+				nextPanel.style.setProperty('--hud-dy', `${dy.toFixed(1)}px`);
+				nextPanel.classList.remove('is-entering');
+				void nextPanel.offsetWidth;
+				nextPanel.classList.add('is-active', 'is-entering');
+				const scroller = nextPanel.querySelector<HTMLElement>('.panel-scroll');
+				if (scroller) scroller.scrollTop = 0;
+				window.dispatchEvent(new CustomEvent('hud-view-change', { detail: nextKey }));
+			};
+
+			if (reduced || !prevPanel || prevPanel === nextPanel) {
+				showNext();
+				return;
+			}
+
+			prevPanel.style.setProperty('--hud-leave-x', `${(-0.6 * dx).toFixed(1)}px`);
+			prevPanel.style.setProperty('--hud-leave-y', `${(-0.6 * dy).toFixed(1)}px`);
+			prevPanel.classList.add('is-leaving');
+			switchTimer = window.setTimeout(showNext, 115);
+		};
+
+		document.addEventListener('click', (ev) => {
+			const btn = (ev.target as Element | null)?.closest<HTMLElement>('[data-hud-view]');
+			if (!btn) return;
+			const target = btn.dataset.hudView;
+			if (btn.dataset.cveGraphId) {
+				window.dispatchEvent(new CustomEvent('hud-open-cve-graph', { detail: btn.dataset.cveGraphId }));
+			}
+			if (target) switchView(target, btn);
+		});
+
+		// --- In-circle Research filter tabs (smooth cascading drop-down on filter!) -
+		const dialTabs = document.querySelectorAll<HTMLElement>('[data-dial-filter]');
+		const dialList = document.querySelector<HTMLElement>('[data-dial-list]');
+		const dialItems = document.querySelectorAll<HTMLElement>('[data-dial-list] > li');
+		dialTabs.forEach((tab) => {
+			tab.addEventListener('click', () => {
+				hudAudio.playTick();
+				const want = tab.dataset.dialFilter;
+				dialTabs.forEach((other) => other.setAttribute('aria-selected', String(other === tab)));
+				let visIdx = 0;
+				dialItems.forEach((item) => {
+					const kind = item.dataset.kind;
+					const show = want === 'all' || kind === want;
+					item.style.display = show ? '' : 'none';
+					if (show) {
+						item.style.setProperty('--row-i', String(Math.min(visIdx, 12)));
+						visIdx++;
+					}
+				});
+				if (dialList && !reduced) {
+					panels.get('research')?.classList.remove('is-entering');
+					dialList.classList.remove('is-dropping');
+					void dialList.offsetWidth;
+					dialList.classList.add('is-dropping');
+				}
+			});
+		});
+
+		// --- Keyboard shortcuts ----------------------------------------------------
+		window.addEventListener('keydown', (e) => {
+			if (e.metaKey || e.ctrlKey || e.altKey) return;
+			const tag = (e.target as HTMLElement | null)?.tagName;
+			if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+			if (e.key === '1' || e.key === 'Escape') {
+				switchView('map', document.querySelector('.sector-plate[data-hud-view="map"]'));
+			} else if (e.key === '2') {
+				switchView('research', document.querySelector('.sector-plate[data-hud-view="research"]'));
+			} else if (e.key === '3') {
+				switchView('projects', document.querySelector('.sector-plate[data-hud-view="projects"]'));
+			} else if (e.key === '4') {
+				switchView('operator', document.querySelector('.sector-plate[data-hud-view="operator"]'));
+			} else if (e.key === '5') {
+				switchView('music', document.querySelector('.hud-tile[data-hud-view="music"]'));
+			} else if (e.key === '6') {
+				switchView('minigame', document.querySelector('.hud-tile[data-hud-view="minigame"]'));
+			} else if (e.key === '7') {
+				switchView('cve-graph', document.querySelector('.hud-tile[data-hud-view="cve-graph"]'));
+			} else if (e.key === 'm' || e.key === 'M') {
+				hudAudio.toggleMute();
+				syncSfxUi();
+			}
+		});
+	</script>
 </Base>

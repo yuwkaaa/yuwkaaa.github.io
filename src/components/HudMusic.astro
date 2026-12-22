@@ -1,0 +1,558 @@
+---
+// EndfieldHUD "Now Playing" Open YouTube Search & Full-Song Player.
+// Zero fixed default songs: search ANY song, artist, or paste ANY YouTube URL to play
+// full tracks immediately via the official YouTube IFrame Player API.
+import HudIcon from './HudIcon.astro';
+---
+
+<div class="hud-music" data-hud-music>
+	<div class="panel-head">
+		<span class="panel-crumb">HUD / YOUTUBE AUDIO</span>
+		<div class="panel-title-row">
+			<strong class="panel-title">NOW PLAYING</strong>
+			<span class="music-badge" data-music-source>YOUTUBE // READY</span>
+		</div>
+		<i class="panel-rule" aria-hidden="true"></i>
+	</div>
+
+	<!-- Open YouTube Search / URL Form (front & center!) -->
+	<form class="music-search music-search-top" data-music-form>
+		<input
+			type="search"
+			class="music-input"
+			data-music-input
+			placeholder="Search any song on YouTube or paste URL..."
+			autocomplete="off"
+		/>
+		<button type="submit" class="music-submit">SEARCH</button>
+	</form>
+
+	<!-- Now Playing Deck -->
+	<div class="music-deck">
+		<button
+			type="button"
+			class="music-art"
+			data-music-art
+			title="Toggle YouTube mini-video"
+			aria-label="Toggle YouTube video preview"
+		>
+			<img
+				data-music-img
+				src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+				alt=""
+				hidden
+			/>
+			<span class="music-vinyl" aria-hidden="true"><i></i></span>
+		</button>
+		<div class="music-meta">
+			<strong class="music-track" data-music-title>No track selected</strong>
+			<span class="music-artist" data-music-artist>Type a song name or paste YouTube link above</span>
+			<div class="music-bar-row">
+				<span data-music-cur>0:00</span>
+				<input
+					type="range"
+					class="music-seek"
+					data-music-seek
+					min="0"
+					max="100"
+					value="0"
+					aria-label="Seek track"
+				/>
+				<span data-music-dur>0:00</span>
+			</div>
+			<div class="music-controls">
+				<button type="button" class="mc-btn" data-music-prev aria-label="Previous track">
+					<HudIcon name="skip-back" size={13} />
+				</button>
+				<button type="button" class="mc-btn is-play-btn" data-music-play aria-label="Play or pause">
+					<HudIcon name="play" size={14} class="mc-ic-play" />
+					<HudIcon name="pause" size={14} class="mc-ic-pause" />
+				</button>
+				<button type="button" class="mc-btn" data-music-next aria-label="Next track">
+					<HudIcon name="skip-next" size={13} />
+				</button>
+				<button type="button" class="mc-btn mc-vid-btn" data-music-vid-toggle title="Show/hide YouTube video">
+					VID
+				</button>
+				<div class="mc-vol">
+					<HudIcon name="volume" size={13} />
+					<input type="range" data-music-vol min="0" max="100" value="72" aria-label="Volume" />
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Collapsible YouTube IFrame container (stays mounted so audio continues while collapsed) -->
+	<div class="music-yt-box" data-music-yt-box>
+		<div id="hud-yt-player"></div>
+	</div>
+
+	<ul class="music-list" data-music-list>
+		<li class="music-status">Search any song on YouTube (e.g. Lạc Trôi, YOASOBI, Endfield OST...) or paste a YouTube URL to play immediately.</li>
+	</ul>
+	<audio data-music-audio preload="none" crossorigin="anonymous"></audio>
+</div>
+
+<script>
+	import { hudAudio } from '../lib/hudAudio';
+
+	type Track = {
+		id: string;
+		title: string;
+		artist: string;
+		artwork?: string;
+		youtubeId?: string;
+		previewUrl?: string;
+		duration?: string;
+	};
+
+	const PIPED_MIRRORS = [
+		'https://api.piped.private.coffee',
+		'https://pipedapi.ducks.party',
+	];
+
+	type YTPlayer = {
+		loadVideoById: (id: string) => void;
+		playVideo: () => void;
+		pauseVideo: () => void;
+		setVolume: (v: number) => void;
+		seekTo: (sec: number, allowSeekAhead?: boolean) => void;
+		getCurrentTime: () => number;
+		getDuration: () => number;
+	};
+
+	const root = document.querySelector<HTMLElement>('[data-hud-music]');
+	if (root) {
+		const audio = root.querySelector<HTMLAudioElement>('[data-music-audio]')!;
+		const listEl = root.querySelector<HTMLElement>('[data-music-list]')!;
+		const titleEl = root.querySelector<HTMLElement>('[data-music-title]')!;
+		const artistEl = root.querySelector<HTMLElement>('[data-music-artist]')!;
+		const sourceEl = root.querySelector<HTMLElement>('[data-music-source]')!;
+		const artWrap = root.querySelector<HTMLElement>('[data-music-art]')!;
+		const imgEl = root.querySelector<HTMLImageElement>('[data-music-img]')!;
+		const playBtn = root.querySelector<HTMLButtonElement>('[data-music-play]')!;
+		const prevBtn = root.querySelector<HTMLButtonElement>('[data-music-prev]')!;
+		const nextBtn = root.querySelector<HTMLButtonElement>('[data-music-next]')!;
+		const vidToggle = root.querySelector<HTMLButtonElement>('[data-music-vid-toggle]')!;
+		const ytBox = root.querySelector<HTMLElement>('[data-music-yt-box]')!;
+		const seekEl = root.querySelector<HTMLInputElement>('[data-music-seek]')!;
+		const volEl = root.querySelector<HTMLInputElement>('[data-music-vol]')!;
+		const curEl = root.querySelector<HTMLElement>('[data-music-cur]')!;
+		const durEl = root.querySelector<HTMLElement>('[data-music-dur]')!;
+		const form = root.querySelector<HTMLFormElement>('[data-music-form]')!;
+		const input = root.querySelector<HTMLInputElement>('[data-music-input]')!;
+
+		let queue: Track[] = [];
+		let currentIndex = -1;
+		let playing = false;
+
+		let ytPlayer: YTPlayer | null = null;
+		let ytReady = false;
+		let ytLoading = false;
+		let ytPendingVideoId: string | null = null;
+		let ytPoll = 0;
+
+		const fmt = (sec: number) => {
+			if (!Number.isFinite(sec) || sec < 0) return '0:00';
+			const m = Math.floor(sec / 60);
+			const s = Math.floor(sec % 60);
+			return `${m}:${String(s).padStart(2, '0')}`;
+		};
+
+		const parseYouTubeId = (raw: string): string | null => {
+			const s = raw.trim();
+			if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+			const m = s.match(/(?:v=|youtu\.be\/|youtube\.com\/(?:embed|shorts)\/)([A-Za-z0-9_-]{11})/);
+			return m ? m[1] : null;
+		};
+
+		const broadcast = (isPlaying: boolean) => {
+			playing = isPlaying;
+			playBtn.classList.toggle('is-playing', isPlaying);
+			artWrap.classList.toggle('is-spinning', isPlaying);
+			window.dispatchEvent(
+				new CustomEvent('hud-music-state', {
+					detail: { playing: isPlaying, title: queue[currentIndex]?.title ?? '' },
+				}),
+			);
+		};
+
+		const stopYtPoll = () => {
+			if (ytPoll) window.clearInterval(ytPoll);
+			ytPoll = 0;
+		};
+
+		const startYtPoll = () => {
+			stopYtPoll();
+			ytPoll = window.setInterval(() => {
+				if (!ytPlayer || !ytReady) return;
+				const dur = ytPlayer.getDuration?.() || 0;
+				const cur = ytPlayer.getCurrentTime?.() || 0;
+				if (dur > 0) {
+					curEl.textContent = fmt(cur);
+					durEl.textContent = fmt(dur);
+					seekEl.value = String(Math.round((cur / dur) * 100));
+				}
+			}, 500);
+		};
+
+		const ensureYouTubePlayer = (videoId: string) => {
+			ytPendingVideoId = videoId;
+			if (ytReady && ytPlayer) {
+				ytPlayer.setVolume(Number(volEl.value));
+				ytPlayer.loadVideoById(videoId);
+				startYtPoll();
+				return;
+			}
+			if (ytLoading) return;
+			ytLoading = true;
+			sourceEl.textContent = 'YT // LOADING';
+
+			const mount = () => {
+				const YT = (window as unknown as { YT?: { Player: new (...a: unknown[]) => YTPlayer } }).YT;
+				if (!YT?.Player) return;
+				ytPlayer = new YT.Player('hud-yt-player', {
+					width: '100%',
+					height: '132',
+					videoId: ytPendingVideoId ?? videoId,
+					playerVars: {
+						autoplay: 1,
+						controls: 1,
+						modestbranding: 1,
+						rel: 0,
+						playsinline: 1,
+					},
+					events: {
+						onReady: () => {
+							ytReady = true;
+							ytPlayer?.setVolume(Number(volEl.value));
+							if (ytPendingVideoId) {
+								ytPlayer?.loadVideoById(ytPendingVideoId);
+								startYtPoll();
+							}
+						},
+						onStateChange: (ev: { data: number }) => {
+							if (ev.data === 1) {
+								sourceEl.textContent = 'YOUTUBE // LIVE';
+								broadcast(true);
+								startYtPoll();
+							} else if (ev.data === 2) {
+								broadcast(false);
+							} else if (ev.data === 0 && queue.length > 1) {
+								loadTrack(currentIndex + 1, true);
+							}
+						},
+						onError: () => {
+							if (queue.length > 1) {
+								sourceEl.textContent = 'YT // SKIPPING';
+								loadTrack(currentIndex + 1, true);
+							} else {
+								sourceEl.textContent = 'YT // EMBED BLOCKED';
+								broadcast(false);
+							}
+						},
+					},
+				});
+			};
+
+			if ((window as unknown as { YT?: { Player?: unknown } }).YT?.Player) {
+				mount();
+			} else {
+				const prevCb = (window as unknown as { onYouTubeIframeAPIReady?: () => void }).onYouTubeIframeAPIReady;
+				(window as unknown as { onYouTubeIframeAPIReady?: () => void }).onYouTubeIframeAPIReady = () => {
+					prevCb?.();
+					mount();
+				};
+				const tag = document.createElement('script');
+				tag.src = 'https://www.youtube.com/iframe_api';
+				tag.async = true;
+				document.head.appendChild(tag);
+			}
+		};
+
+		const renderList = (animateDrop = false) => {
+			if (!queue.length) {
+				listEl.classList.remove('is-dropping');
+				listEl.innerHTML =
+					'<li class="music-status">Search any song on YouTube (e.g. Lạc Trôi, YOASOBI, Endfield OST...) or paste a YouTube URL to play immediately.</li>';
+				return;
+			}
+			listEl.innerHTML = '';
+			queue.forEach((tr, idx) => {
+				const li = document.createElement('li');
+				li.style.setProperty('--row-i', String(Math.min(idx, 12)));
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = `music-row${idx === currentIndex ? ' is-current' : ''}`;
+				btn.innerHTML = `
+					<span class="mr-idx">${String(idx + 1).padStart(2, '0')}</span>
+					<span class="mr-info">
+						<b>${tr.title.replace(/</g, '&lt;')}</b>
+						<small>${tr.artist.replace(/</g, '&lt;')}</small>
+					</span>
+					<span class="mr-dur">${tr.duration ?? 'FULL'}</span>
+				`;
+				btn.addEventListener('pointerenter', () => hudAudio.playHover(0.98 + (idx % 4) * 0.03));
+				btn.addEventListener('click', () => {
+					hudAudio.playClick();
+					loadTrack(idx, true);
+				});
+				li.appendChild(btn);
+				listEl.appendChild(li);
+			});
+			if (animateDrop) {
+				listEl.classList.remove('is-dropping');
+				void listEl.offsetWidth;
+				listEl.classList.add('is-dropping');
+			}
+		};
+
+		const stopAllSources = () => {
+			stopYtPoll();
+			audio.pause();
+			audio.removeAttribute('src');
+			if (ytReady && ytPlayer) {
+				try {
+					ytPlayer.pauseVideo();
+				} catch {
+					// ignore
+				}
+			}
+		};
+
+		const loadTrack = (idx: number, autoPlay: boolean, animateDrop = false) => {
+			if (!queue.length) return;
+			currentIndex = ((idx % queue.length) + queue.length) % queue.length;
+			const tr = queue[currentIndex];
+			stopAllSources();
+
+			titleEl.textContent = tr.title;
+			artistEl.textContent = tr.artist;
+			curEl.textContent = '0:00';
+			durEl.textContent = tr.duration ?? 'FULL';
+			seekEl.value = '0';
+
+			if (tr.artwork) {
+				imgEl.src = tr.artwork;
+				imgEl.hidden = false;
+			} else {
+				imgEl.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+				imgEl.hidden = true;
+			}
+
+			sourceEl.textContent = tr.youtubeId ? 'YOUTUBE // FULL' : 'PREVIEW // 30S';
+			renderList(animateDrop);
+
+			if (autoPlay) {
+				if (tr.youtubeId) {
+					ensureYouTubePlayer(tr.youtubeId);
+					broadcast(true);
+				} else if (tr.previewUrl) {
+					audio.src = tr.previewUrl;
+					audio.volume = Number(volEl.value) / 100;
+					audio
+						.play()
+						.then(() => broadcast(true))
+						.catch(() => broadcast(false));
+				}
+			} else {
+				broadcast(false);
+			}
+		};
+
+		const togglePlay = () => {
+			hudAudio.playTick(!playing);
+			if (currentIndex < 0 || !queue[currentIndex]) {
+				input.focus();
+				return;
+			}
+			const tr = queue[currentIndex];
+			if (playing) {
+				audio.pause();
+				if (tr.youtubeId && ytReady && ytPlayer) ytPlayer.pauseVideo();
+				broadcast(false);
+			} else {
+				if (tr.youtubeId) {
+					if (ytReady && ytPlayer && ytPendingVideoId === tr.youtubeId) {
+						ytPlayer.playVideo();
+						startYtPoll();
+					} else {
+						ensureYouTubePlayer(tr.youtubeId);
+					}
+					broadcast(true);
+				} else if (tr.previewUrl) {
+					if (!audio.src) audio.src = tr.previewUrl;
+					audio.volume = Number(volEl.value) / 100;
+					audio
+						.play()
+						.then(() => broadcast(true))
+						.catch(() => broadcast(false));
+				}
+			}
+		};
+
+		const toggleVideoPreview = () => {
+			hudAudio.playTick();
+			const open = ytBox.classList.toggle('is-open');
+			vidToggle.classList.toggle('is-on', open);
+		};
+		vidToggle.addEventListener('click', toggleVideoPreview);
+		artWrap.addEventListener('click', toggleVideoPreview);
+
+		playBtn.addEventListener('click', togglePlay);
+		prevBtn.addEventListener('click', () => {
+			if (!queue.length) return;
+			hudAudio.playTick(false);
+			loadTrack(currentIndex - 1, true);
+		});
+		nextBtn.addEventListener('click', () => {
+			if (!queue.length) return;
+			hudAudio.playTick(true);
+			loadTrack(currentIndex + 1, true);
+		});
+
+		volEl.addEventListener('input', () => {
+			const v = Number(volEl.value);
+			audio.volume = v / 100;
+			if (ytReady && ytPlayer) ytPlayer.setVolume(v);
+		});
+
+		seekEl.addEventListener('input', () => {
+			const pct = Number(seekEl.value) / 100;
+			const tr = queue[currentIndex];
+			if (tr?.youtubeId && ytReady && ytPlayer) {
+				const dur = ytPlayer.getDuration?.() || 0;
+				if (dur > 0) ytPlayer.seekTo(pct * dur, true);
+			} else if (audio.duration && Number.isFinite(audio.duration)) {
+				audio.currentTime = pct * audio.duration;
+			}
+		});
+
+		audio.addEventListener('timeupdate', () => {
+			if (!audio.duration || !Number.isFinite(audio.duration)) return;
+			curEl.textContent = fmt(audio.currentTime);
+			durEl.textContent = fmt(audio.duration);
+			seekEl.value = String(Math.round((audio.currentTime / audio.duration) * 100));
+		});
+		audio.addEventListener('ended', () => {
+			if (queue.length > 1) loadTrack(currentIndex + 1, true);
+		});
+
+		// Live Open YouTube Search (filter=videos returns exact official MVs / songs in any language!)
+		const searchYouTube = async (term: string, autoPlayFirst = false) => {
+			const q = term.trim();
+			if (!q) return;
+
+			// Direct YouTube URL / Video ID paste -> instant play!
+			const directId = parseYouTubeId(q);
+			if (directId) {
+				queue = [
+					{
+						id: `yt-${directId}`,
+						youtubeId: directId,
+						title: `YouTube Track (${directId})`,
+						artist: 'Direct YouTube Link',
+						artwork: `https://i.ytimg.com/vi/${directId}/mqdefault.jpg`,
+						duration: 'FULL',
+					},
+				];
+				loadTrack(0, true, true);
+				return;
+			}
+
+			sourceEl.textContent = 'YT // SEARCHING';
+			listEl.innerHTML = '<li class="music-status">Searching YouTube...</li>';
+
+			for (const mirror of PIPED_MIRRORS) {
+				for (const flt of ['videos', 'music_songs']) {
+					try {
+						const ctrl = new AbortController();
+						const timer = window.setTimeout(() => ctrl.abort(), 7000);
+						const res = await fetch(
+							`${mirror}/search?q=${encodeURIComponent(q)}&filter=${flt}`,
+							{ signal: ctrl.signal },
+						);
+						window.clearTimeout(timer);
+						if (!res.ok) continue;
+						const data = (await res.json()) as {
+							items?: Array<{
+								url?: string;
+								title?: string;
+								uploaderName?: string;
+								duration?: number;
+							}>;
+						};
+						const hits = (data.items ?? [])
+							.map((it) => {
+								const vid = parseYouTubeId(it.url ?? '');
+								if (!vid) return null;
+								return {
+									id: `yt-${vid}`,
+									youtubeId: vid,
+									title: it.title || 'Untitled Video',
+									artist: it.uploaderName || 'YouTube',
+									artwork: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`,
+									duration: it.duration && it.duration > 0 ? fmt(it.duration) : 'LIVE',
+								} as Track;
+							})
+							.filter((x): x is Track => x !== null)
+							.slice(0, 12);
+
+						if (hits.length > 0) {
+							queue = hits;
+							loadTrack(0, autoPlayFirst, true);
+							sourceEl.textContent = `YT // ${hits.length} RESULTS`;
+							return;
+						}
+					} catch {
+						// try next filter or mirror
+					}
+				}
+			}
+
+			// Emergency fallback: iTunes Search API if YouTube mirrors are temporarily rate-limited
+			try {
+				const res = await fetch(
+					`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=10`,
+				);
+				if (res.ok) {
+					const data = (await res.json()) as {
+						results?: Array<{
+							trackId: number;
+							trackName: string;
+							artistName: string;
+							artworkUrl100?: string;
+							previewUrl?: string;
+						}>;
+					};
+					const hits = (data.results ?? []).filter((r) => r.previewUrl);
+					if (hits.length > 0) {
+						queue = hits.map((r) => ({
+							id: String(r.trackId),
+							title: r.trackName,
+							artist: r.artistName,
+							artwork: r.artworkUrl100,
+							previewUrl: r.previewUrl,
+							duration: '0:30',
+						}));
+						loadTrack(0, autoPlayFirst, true);
+						sourceEl.textContent = `AUDIO // ${hits.length} SONGS`;
+						return;
+					}
+				}
+			} catch {
+				// ignore
+			}
+
+			sourceEl.textContent = 'SEARCH FAILED';
+			listEl.innerHTML =
+				'<li class="music-status">Could not reach search server. Try pasting a YouTube URL directly (e.g. https://youtu.be/...).</li>';
+		};
+
+		form.addEventListener('submit', (e) => {
+			e.preventDefault();
+			hudAudio.playClick();
+			searchYouTube(input.value, true);
+		});
+	}
+</script>

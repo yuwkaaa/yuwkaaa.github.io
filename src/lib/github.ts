@@ -55,6 +55,14 @@ async function fetchRepos(): Promise<Repo[]> {
 
 	const live = repos.filter((r) => !r.fork && !r.archived && !hide.has(r.name));
 	const kept = live.filter(isSecurityWork);
+	const seen = new Set(kept.map((r) => r.name.toLowerCase()));
+	const showSet = new Set(featured.show as string[]);
+	for (const fb of featured.fallback as Repo[]) {
+		if (showSet.has(fb.name) && !hide.has(fb.name) && !seen.has(fb.name.toLowerCase())) {
+			kept.push(fb);
+			seen.add(fb.name.toLowerCase());
+		}
+	}
 	console.log(
 		`[github] ${kept.length} of ${repos.length} repos listed ` +
 			`(${repos.length - live.length} fork/archived/hidden, ` +

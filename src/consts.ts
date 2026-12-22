@@ -1,4 +1,4 @@
-export const SITE_TITLE = 'yuwkaaa';
+export const SITE_TITLE = 'yuwkaa';
 export const SITE_DESCRIPTION =
 	'Web security research: published CVEs, the tooling behind them, and CTF writeups.';
 
